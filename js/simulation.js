@@ -450,6 +450,9 @@ window.Simulation = (function () {
               tr.activeExitThroat = null;
               tr.activeNextBlock = null;
               tr.progress = 0.02;
+              if (nextLeg.approachTrack === 'BT1' || nextLeg.approachTrack === 'BT2') {
+                SOUND.approach();
+              }
             }
           } else {
             tr.state = 'exiting_block';
