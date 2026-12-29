@@ -87,11 +87,12 @@ window.Simulation = (function () {
 
     step(dtReal) {
       if (this.paused || this.finished) return;
-      const dt = dtReal * this.speed;
-      this.simTime += dt;
+      const dtPlay = dtReal * this.speed;
+      const dtClock = dtPlay * TIMETABLE.CLOCK_SCALE;
+      this.simTime += dtClock;
 
       for (const tr of this.trains) {
-        this.updateTrain(tr, dt);
+        this.updateTrain(tr, dtPlay, dtClock);
       }
 
       this.syncOccupancy();
@@ -160,7 +161,7 @@ window.Simulation = (function () {
       this.interlocking.setOccupancy(occ);
     }
 
-    updateTrain(tr, dt) {
+    updateTrain(tr, dt, dtClock) {
       const leg = this.getCurrentLeg(tr);
 
       if (tr.state === 'scheduled') {
@@ -274,8 +275,8 @@ window.Simulation = (function () {
       }
 
       if (tr.state === 'stopped') {
-        tr.dwellElapsed += dt;
-        if (tr.dwellElapsed >= leg.minDwell && this.simTime >= leg.depTime - 1) {
+        tr.dwellElapsed += dtClock;
+        if (tr.dwellElapsed >= leg.minDwell && this.simTime >= leg.depTime - 15) {
           tr.state = 'ready_depart';
         }
         this.updateTrainXY(tr);
@@ -389,7 +390,8 @@ window.Simulation = (function () {
       if (isLastLeg) {
         tr.delaySec = delay;
         this.stats.totalDelaySec += delay;
-        if (delay <= 15) {
+        // Authentic Japanese railway punctuality: within 60 timetable seconds (1 min) = 定時!
+        if (delay <= 60) {
           this.stats.onTimeCount += 1;
           const smoothBonus = (!tr.wasHeldAtHome && !tr.wrongTrack) ? 60 : 0;
           const passBonus = wasPassingSmoothly ? 30 : 0;
@@ -397,13 +399,14 @@ window.Simulation = (function () {
           this.stats.score += gained;
           this.emitLog('ok', `【${wasPassingSmoothly ? '定時通過' : '定時発車'}】${tr.id}が${leg.stationName}を出発（+${gained}点）。`);
         } else {
-          const penalty = Math.min(100, Math.floor((delay - 15) / 10) * 15);
+          const lateMins = Math.ceil((delay - 60) / 60);
+          const penalty = Math.min(100, lateMins * 20);
           const gained = Math.max(0, 90 - penalty);
           this.stats.score += gained;
-          this.emitLog('warn', `【遅延発車】${tr.id}が${leg.stationName}を${delay}秒遅れで出発（+${gained}点）。`);
+          this.emitLog('warn', `【遅延発車】${tr.id}が${leg.stationName}を${TIMETABLE.formatWait(delay)}遅れで出発（+${gained}点）。`);
         }
       } else {
-        const gained = delay <= 15 ? 50 : 20;
+        const gained = delay <= 60 ? 50 : 20;
         this.stats.score += gained;
         this.emitLog('ok', `【駅間発車】${tr.id}が${leg.stationName}を出発し駅間単線（BT1）へ進入（+${gained}点）。`);
       }

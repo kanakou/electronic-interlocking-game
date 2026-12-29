@@ -1,7 +1,10 @@
-// Stage-Aware Timetables for All 3 Stages (Stage 1 / Stage 2 / Stage 3)
-// Each stage has 4 shifts: noon (昼勤務), morning (朝勤務), evening (夕方勤務), random (ランダムダイヤ)
+// Realistic Japanese Railway Timetables (1-Hour Shift Scale: 15x Timetable Clock)
+// 1 real second (at 1x) = 15 timetable seconds -> 1-hour shift plays in ~4 real minutes!
+// Features authentic asymmetric crossing dwell times (先着長め・後着短め) & realistic single-track headways.
 
 window.TIMETABLE = (function () {
+  const CLOCK_SCALE = 15; // 15 timetable seconds per 1 play-second
+
   function formatClock(totalSeconds) {
     const sec = Math.max(0, Math.floor(totalSeconds));
     const h = Math.floor(sec / 3600) % 24;
@@ -10,19 +13,40 @@ window.TIMETABLE = (function () {
     return [h, m, s].map((v) => String(v).padStart(2, '0')).join(':');
   }
 
+  function formatHHMM(totalSeconds) {
+    const sec = Math.max(0, Math.round(totalSeconds / 60) * 60);
+    const h = Math.floor(sec / 3600) % 24;
+    const m = Math.floor((sec % 3600) / 60);
+    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+  }
+
+  function formatWait(seconds) {
+    const s = Math.max(0, Math.ceil(seconds));
+    if (s >= 60) {
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return r > 0 ? `${m}分${r}秒` : `${m}分`;
+    }
+    return `${s}秒`;
+  }
+
   function speedFor(type) {
     return type === '特急' ? 1.35 : type === '快速' ? 1.15 : type === '貨物' ? 0.85 : 1.0;
   }
 
-  // ===== Stage 1 Builder (Single Station, Realistic Single-Track Spacing) =====
+  // Helper: minutes offset -> seconds
+  const min = (m) => Math.round(m * 60);
+
+  // ===== Stage 1 Builder (Single Station: 白樺駅, 1-Hour Realistic Single-Track) =====
+  // Play-time to arrive from spawn: ~(10.5 + 5.2 + 3.3) / spd * 15s ≈ 285 / spd timetable sec (~4.7m)
   function makeStage1Train(startSec, cfg) {
     const spd = speedFor(cfg.type);
     const isDown = cfg.dir === 'R';
-    const spawnTime = startSec + cfg.spawnOffset;
+    const spawnTime = startSec + min(cfg.spawnMin);
     const isPass = !!cfg.isPass;
-    const dwell = isPass ? 0 : (cfg.dwell ?? 16);
-    const arrTime = spawnTime + Math.round(18 / spd);
-    const depTime = isPass ? arrTime + Math.round(6 / spd) : arrTime + dwell + 4;
+    const dwell = isPass ? 0 : min(cfg.dwellMin ?? 2);
+    const arrTime = spawnTime + Math.round(285 / spd);
+    const depTime = isPass ? arrTime + Math.round(60 / spd) : arrTime + dwell;
 
     return {
       id: cfg.id,
@@ -31,9 +55,9 @@ window.TIMETABLE = (function () {
       dir: cfg.dir,
       spawnTime,
       speedMult: spd,
-      trackHint: cfg.trackHint || (cfg.type === '貨物' ? '貨物側線' : (isPass ? '本線通過' : '1・2番線')),
-      col4Text: isPass ? '通過' : formatClock(arrTime),
-      col5Text: formatClock(depTime),
+      trackHint: cfg.trackHint || (cfg.type === '貨物' ? '貨物側線' : (isPass ? '1番通過' : '1・2番線')),
+      col4Text: isPass ? '通過' : formatHHMM(arrTime),
+      col5Text: formatHHMM(depTime),
       legs: [{
         station: 'shirakaba',
         stationName: '白樺',
@@ -45,27 +69,28 @@ window.TIMETABLE = (function () {
         arrTime,
         depTime,
         dwell,
-        minDwell: isPass ? 0 : Math.min(dwell, 10),
+        minDwell: isPass ? 0 : Math.min(dwell, 60), // minimum 1 timetable min (4 real sec)
         isPass,
         trackRule: cfg.trackRule || (cfg.type === '貨物' ? 'freight' : 'platform')
       }]
     };
   }
 
-  // ===== Stage 2 Builder (2-Station CTC: 白樺 ⇔ BT1 ⇔ 楓川) =====
+  // ===== Stage 2 Builder (2-Station CTC: 白樺 ⇔ BT1 ⇔ 楓川, 1-Hour Realistic Single-Track) =====
+  // Play-time between Station 1 dep & Station 2 arr: ~(4.2 + 5.0 + 12.5 + 5.2 + 3.3) / spd * 15s ≈ 450 / spd (~7.5m)
   function makeStage2Train(startSec, cfg) {
     const spd = speedFor(cfg.type);
     const isDown = cfg.dir === 'R';
-    const spawnTime = startSec + cfg.spawnOffset;
+    const spawnTime = startSec + min(cfg.spawnMin);
     const leg0Pass = !!cfg.leg0Pass;
     const leg1Pass = !!cfg.leg1Pass;
-    const leg0Dwell = leg0Pass ? 0 : (cfg.leg0Dwell ?? 15);
-    const leg1Dwell = leg1Pass ? 0 : (cfg.leg1Dwell ?? 15);
+    const leg0Dwell = leg0Pass ? 0 : min(cfg.leg0DwellMin ?? 2);
+    const leg1Dwell = leg1Pass ? 0 : min(cfg.leg1DwellMin ?? 2);
 
-    const leg0Arr = spawnTime + Math.round(20 / spd);
-    const leg0Dep = leg0Pass ? leg0Arr + Math.round(6 / spd) : leg0Arr + leg0Dwell + 4;
-    const leg1Arr = leg0Dep + Math.round(28 / spd);
-    const leg1Dep = leg1Pass ? leg1Arr + Math.round(6 / spd) : leg1Arr + leg1Dwell + 4;
+    const leg0Arr = spawnTime + Math.round(285 / spd);
+    const leg0Dep = leg0Pass ? leg0Arr + Math.round(60 / spd) : leg0Arr + leg0Dwell;
+    const leg1Arr = leg0Dep + Math.round(450 / spd);
+    const leg1Dep = leg1Pass ? leg1Arr + Math.round(60 / spd) : leg1Arr + leg1Dwell;
 
     const shiraDep = isDown ? leg0Dep : leg1Dep;
     const kaedeDep = isDown ? leg1Dep : leg0Dep;
@@ -79,21 +104,21 @@ window.TIMETABLE = (function () {
       dir: cfg.dir,
       spawnTime,
       speedMult: spd,
-      trackHint: cfg.trackHint || (cfg.type === '貨物' ? '白樺:側線' : (leg0Pass && leg1Pass ? '両駅通過' : '1・2番線')),
-      col4Text: shiraPass ? `通過 ${formatClock(shiraDep)}` : formatClock(shiraDep),
-      col5Text: kaedePass ? `通過 ${formatClock(kaedeDep)}` : formatClock(kaedeDep),
+      trackHint: cfg.trackHint || (cfg.type === '貨物' ? '白樺:側線待避' : (leg0Pass && leg1Pass ? '両駅通過' : '1・2番線')),
+      col4Text: shiraPass ? `通過 ${formatHHMM(shiraDep)}` : formatHHMM(shiraDep),
+      col5Text: kaedePass ? `通過 ${formatHHMM(kaedeDep)}` : formatHHMM(kaedeDep),
       legs: isDown
         ? [
             {
               station: 'shirakaba', stationName: '白樺',
               approachTrack: 'AT1', homeSignal: '1R', enterThroat: '11T', exitThroat: '12T', nextBlock: 'BT1',
-              arrTime: leg0Arr, depTime: leg0Dep, dwell: leg0Dwell, minDwell: leg0Pass ? 0 : Math.min(leg0Dwell, 10),
+              arrTime: leg0Arr, depTime: leg0Dep, dwell: leg0Dwell, minDwell: leg0Pass ? 0 : Math.min(leg0Dwell, 60),
               isPass: leg0Pass, trackRule: cfg.shirakabaRule || (cfg.type === '貨物' ? 'freight' : 'platform')
             },
             {
               station: 'kaedegawa', stationName: '楓川',
               approachTrack: 'BT1', homeSignal: '21R', enterThroat: '21T', exitThroat: '22T', nextBlock: 'AT2',
-              arrTime: leg1Arr, depTime: leg1Dep, dwell: leg1Dwell, minDwell: leg1Pass ? 0 : Math.min(leg1Dwell, 10),
+              arrTime: leg1Arr, depTime: leg1Dep, dwell: leg1Dwell, minDwell: leg1Pass ? 0 : Math.min(leg1Dwell, 60),
               isPass: leg1Pass, trackRule: 'platform'
             }
           ]
@@ -101,28 +126,28 @@ window.TIMETABLE = (function () {
             {
               station: 'kaedegawa', stationName: '楓川',
               approachTrack: 'AT2', homeSignal: '22L', enterThroat: '22T', exitThroat: '21T', nextBlock: 'BT1',
-              arrTime: leg0Arr, depTime: leg0Dep, dwell: leg0Dwell, minDwell: leg0Pass ? 0 : Math.min(leg0Dwell, 10),
+              arrTime: leg0Arr, depTime: leg0Dep, dwell: leg0Dwell, minDwell: leg0Pass ? 0 : Math.min(leg0Dwell, 60),
               isPass: leg0Pass, trackRule: 'platform'
             },
             {
               station: 'shirakaba', stationName: '白樺',
               approachTrack: 'BT1', homeSignal: '2L', enterThroat: '12T', exitThroat: '11T', nextBlock: 'AT1',
-              arrTime: leg1Arr, depTime: leg1Dep, dwell: leg1Dwell, minDwell: leg1Pass ? 0 : Math.min(leg1Dwell, 10),
+              arrTime: leg1Arr, depTime: leg1Dep, dwell: leg1Dwell, minDwell: leg1Pass ? 0 : Math.min(leg1Dwell, 60),
               isPass: leg1Pass, trackRule: cfg.shirakabaRule || (cfg.type === '貨物' ? 'freight' : 'platform')
             }
           ]
     };
   }
 
-  // ===== Stage 3 Builder (Double-Track 2面4線＋貨物側線: High-Density Overtaking) =====
+  // ===== Stage 3 Builder (Double-Track Terminal: 桜町ターミナル, 1-Hour High-Density) =====
   function makeStage3Train(startSec, cfg) {
     const spd = speedFor(cfg.type);
     const isDown = cfg.dir === 'R';
-    const spawnTime = startSec + cfg.spawnOffset;
+    const spawnTime = startSec + min(cfg.spawnMin);
     const isPass = !!cfg.isPass;
-    const dwell = isPass ? 0 : (cfg.dwell ?? 16);
-    const arrTime = spawnTime + Math.round(18 / spd);
-    const depTime = isPass ? arrTime + Math.round(6 / spd) : arrTime + dwell + 4;
+    const dwell = isPass ? 0 : min(cfg.dwellMin ?? 2);
+    const arrTime = spawnTime + Math.round(285 / spd);
+    const depTime = isPass ? arrTime + Math.round(60 / spd) : arrTime + dwell;
 
     const defaultHint = cfg.type === '貨物'
       ? '貨物側線(5番)'
@@ -138,8 +163,8 @@ window.TIMETABLE = (function () {
       spawnTime,
       speedMult: spd,
       trackHint: cfg.trackHint || defaultHint,
-      col4Text: isPass ? '通過' : formatClock(arrTime),
-      col5Text: formatClock(depTime),
+      col4Text: isPass ? '通過' : formatHHMM(arrTime),
+      col5Text: formatHHMM(depTime),
       legs: [{
         station: 'sakura',
         stationName: '桜町',
@@ -151,14 +176,14 @@ window.TIMETABLE = (function () {
         arrTime,
         depTime,
         dwell,
-        minDwell: isPass ? 0 : Math.min(dwell, 10),
+        minDwell: isPass ? 0 : Math.min(dwell, 60),
         isPass,
         trackRule: cfg.trackRule || (cfg.type === '貨物' ? 'freight5' : 'platform')
       }]
     };
   }
 
-  // ===== Per-Stage Shift Catalog =====
+  // ===== Per-Stage 1-Hour Realistic Timetables =====
   const STAGE_SHIFTS = {
     stage1: {
       noon: {
@@ -166,11 +191,13 @@ window.TIMETABLE = (function () {
         build() {
           const s = this.startSec;
           return [
-            makeStage1Train(s, { id: '211M', type: '普通', typeClass: 'local', dir: 'R', spawnOffset: 4, dwell: 18 }),
-            makeStage1Train(s, { id: '212M', type: '普通', typeClass: 'local', dir: 'L', spawnOffset: 16, dwell: 18 }),
-            makeStage1Train(s, { id: '3051レ', type: '貨物', typeClass: 'freight', dir: 'R', spawnOffset: 74, dwell: 42, trackHint: '貨物側線' }),
-            makeStage1Train(s, { id: '1003M', type: '特急', typeClass: 'express', dir: 'R', spawnOffset: 112, isPass: true, trackHint: '1番通過' }),
-            makeStage1Train(s, { id: '214M', type: '普通', typeClass: 'local', dir: 'L', spawnOffset: 138, dwell: 18 })
+            // 先着211M（4分停車で交換待ち） vs 後着212M（1分停車で即発車）— 実物通りの非対称交換！
+            makeStage1Train(s, { id: '211M', type: '普通', typeClass: 'local', dir: 'R', spawnMin: 1, dwellMin: 4.5 }),
+            makeStage1Train(s, { id: '212M', type: '普通', typeClass: 'local', dir: 'L', spawnMin: 4, dwellMin: 1.5 }),
+            // 貨物3051レが側線で10分待避、その間に特急1003Mが1番線を通過＆上り214Mと交換！
+            makeStage1Train(s, { id: '3051レ', type: '貨物', typeClass: 'freight', dir: 'R', spawnMin: 18, dwellMin: 11, trackHint: '貨物側線' }),
+            makeStage1Train(s, { id: '1003M', type: '特急', typeClass: 'express', dir: 'R', spawnMin: 27, isPass: true, trackHint: '1番通過' }),
+            makeStage1Train(s, { id: '214M', type: '普通', typeClass: 'local', dir: 'L', spawnMin: 34, dwellMin: 2 })
           ];
         }
       },
@@ -179,13 +206,14 @@ window.TIMETABLE = (function () {
         build() {
           const s = this.startSec;
           return [
-            makeStage1Train(s, { id: '101M', type: '普通', typeClass: 'local', dir: 'R', spawnOffset: 4, dwell: 16 }),
-            makeStage1Train(s, { id: '102M', type: '快速', typeClass: 'rapid', dir: 'L', spawnOffset: 16, dwell: 16 }),
-            makeStage1Train(s, { id: '4081レ', type: '貨物', typeClass: 'freight', dir: 'L', spawnOffset: 72, dwell: 42, trackHint: '貨物側線' }),
-            makeStage1Train(s, { id: '103M', type: '快速', typeClass: 'rapid', dir: 'R', spawnOffset: 88, dwell: 16 }),
-            makeStage1Train(s, { id: '1002M', type: '特急', typeClass: 'express', dir: 'L', spawnOffset: 134, isPass: true, trackHint: '2番通過' }),
-            makeStage1Train(s, { id: '105M', type: '普通', typeClass: 'local', dir: 'R', spawnOffset: 168, dwell: 16 }),
-            makeStage1Train(s, { id: '106M', type: '普通', typeClass: 'local', dir: 'L', spawnOffset: 184, dwell: 16 })
+            // 朝ラッシュ（7本/時 — 地方単線近郊のリアルなピーク密度）
+            makeStage1Train(s, { id: '101M', type: '普通', typeClass: 'local', dir: 'R', spawnMin: 1, dwellMin: 4 }),
+            makeStage1Train(s, { id: '102M', type: '快速', typeClass: 'rapid', dir: 'L', spawnMin: 4, dwellMin: 1.5 }),
+            makeStage1Train(s, { id: '4081レ', type: '貨物', typeClass: 'freight', dir: 'L', spawnMin: 17, dwellMin: 10, trackHint: '貨物側線' }),
+            makeStage1Train(s, { id: '103M', type: '快速', typeClass: 'rapid', dir: 'R', spawnMin: 22, dwellMin: 2 }),
+            makeStage1Train(s, { id: '1002M', type: '特急', typeClass: 'express', dir: 'L', spawnMin: 32, isPass: true, trackHint: '1番通過' }),
+            makeStage1Train(s, { id: '105M', type: '普通', typeClass: 'local', dir: 'R', spawnMin: 41, dwellMin: 4 }),
+            makeStage1Train(s, { id: '106M', type: '普通', typeClass: 'local', dir: 'L', spawnMin: 44, dwellMin: 1.5 })
           ];
         }
       },
@@ -194,13 +222,13 @@ window.TIMETABLE = (function () {
         build() {
           const s = this.startSec;
           return [
-            makeStage1Train(s, { id: '501M', type: '快速', typeClass: 'rapid', dir: 'R', spawnOffset: 4, dwell: 16 }),
-            makeStage1Train(s, { id: '502M', type: '普通', typeClass: 'local', dir: 'L', spawnOffset: 18, dwell: 18 }),
-            makeStage1Train(s, { id: '5083レ', type: '貨物', typeClass: 'freight', dir: 'R', spawnOffset: 74, dwell: 44, trackHint: '貨物側線' }),
-            makeStage1Train(s, { id: '2007M', type: '特急', typeClass: 'express', dir: 'R', spawnOffset: 114, isPass: true, trackHint: '1番通過' }),
-            makeStage1Train(s, { id: '504M', type: '快速', typeClass: 'rapid', dir: 'L', spawnOffset: 144, dwell: 16 }),
-            makeStage1Train(s, { id: '505M', type: '普通', typeClass: 'local', dir: 'R', spawnOffset: 192, dwell: 16 }),
-            makeStage1Train(s, { id: '506M', type: '普通', typeClass: 'local', dir: 'L', spawnOffset: 206, dwell: 16 })
+            makeStage1Train(s, { id: '501M', type: '快速', typeClass: 'rapid', dir: 'R', spawnMin: 1, dwellMin: 4 }),
+            makeStage1Train(s, { id: '502M', type: '普通', typeClass: 'local', dir: 'L', spawnMin: 4.5, dwellMin: 1.5 }),
+            makeStage1Train(s, { id: '5083レ', type: '貨物', typeClass: 'freight', dir: 'R', spawnMin: 18, dwellMin: 11, trackHint: '貨物側線' }),
+            makeStage1Train(s, { id: '2007M', type: '特急', typeClass: 'express', dir: 'R', spawnMin: 27, isPass: true, trackHint: '1番通過' }),
+            makeStage1Train(s, { id: '504M', type: '快速', typeClass: 'rapid', dir: 'L', spawnMin: 35, dwellMin: 2 }),
+            makeStage1Train(s, { id: '505M', type: '普通', typeClass: 'local', dir: 'R', spawnMin: 46, dwellMin: 4 }),
+            makeStage1Train(s, { id: '506M', type: '普通', typeClass: 'local', dir: 'L', spawnMin: 49, dwellMin: 1.5 })
           ];
         }
       },
@@ -210,24 +238,25 @@ window.TIMETABLE = (function () {
           const s = (8 + Math.floor(Math.random() * 11)) * 3600;
           this.startSec = s;
           const trains = [];
-          let lastR = -999, lastL = -999, cursor = 5;
+          let lastR = -99, lastL = -99, cursorMin = 1;
           let dNum = 301, uNum = 302, hasFreight = false;
           for (let i = 0; i < 6; i++) {
             const dir = i % 2 === 0 ? 'R' : 'L';
-            if (dir === 'R') { cursor = Math.max(cursor, lastR + 58); lastR = cursor; }
-            else { cursor = Math.max(cursor, lastL + 58); lastL = cursor; }
+            if (dir === 'R') { cursorMin = Math.max(cursorMin, lastR + 14); lastR = cursorMin; }
+            else { cursorMin = Math.max(cursorMin, lastL + 14); lastL = cursorMin; }
+            const isFirstOfPair = i % 2 === 0;
             let kind = (!hasFreight && i === 2) ? 'freight' : (Math.random() < 0.5 ? 'local' : Math.random() < 0.8 ? 'rapid' : 'express');
             if (kind === 'freight') {
               hasFreight = true;
-              trains.push(makeStage1Train(s, { id: `${6051 + i}レ`, type: '貨物', typeClass: 'freight', dir, spawnOffset: cursor, dwell: 40, trackHint: '貨物側線' }));
+              trains.push(makeStage1Train(s, { id: `${6051 + i}レ`, type: '貨物', typeClass: 'freight', dir, spawnMin: cursorMin, dwellMin: 10, trackHint: '貨物側線' }));
             } else if (kind === 'express') {
               const num = dir === 'R' ? (dNum += 2) : (uNum += 2);
-              trains.push(makeStage1Train(s, { id: `${3000 + num}M`, type: '特急', typeClass: 'express', dir, spawnOffset: cursor, isPass: true }));
+              trains.push(makeStage1Train(s, { id: `${3000 + num}M`, type: '特急', typeClass: 'express', dir, spawnMin: cursorMin, isPass: true, trackHint: '1番通過' }));
             } else {
               const num = dir === 'R' ? (dNum += 2) : (uNum += 2);
-              trains.push(makeStage1Train(s, { id: `${num}M`, type: kind === 'rapid' ? '快速' : '普通', typeClass: kind, dir, spawnOffset: cursor, dwell: 16 }));
+              trains.push(makeStage1Train(s, { id: `${num}M`, type: kind === 'rapid' ? '快速' : '普通', typeClass: kind, dir, spawnMin: cursorMin, dwellMin: isFirstOfPair ? 4 : 1.5 }));
             }
-            cursor += (i % 2 === 0) ? 14 : 46;
+            cursorMin += isFirstOfPair ? 3.5 : 11;
           }
           trains.sort((a, b) => a.spawnTime - b.spawnTime);
           return trains;
@@ -241,11 +270,13 @@ window.TIMETABLE = (function () {
         build() {
           const s = this.startSec;
           return [
-            makeStage2Train(s, { id: '211M', type: '普通', typeClass: 'local', dir: 'R', spawnOffset: 4, leg0Dwell: 14, leg1Dwell: 14 }),
-            makeStage2Train(s, { id: '212M', type: '普通', typeClass: 'local', dir: 'L', spawnOffset: 24, leg0Dwell: 16, leg1Dwell: 14 }),
-            makeStage2Train(s, { id: '3051レ', type: '貨物', typeClass: 'freight', dir: 'R', spawnOffset: 68, leg0Dwell: 44, leg1Pass: true, shirakabaRule: 'freight', trackHint: '白樺:側線待避' }),
-            makeStage2Train(s, { id: '1003M', type: '特急', typeClass: 'express', dir: 'R', spawnOffset: 108, leg0Pass: true, leg1Pass: true, trackHint: '両駅通過' }),
-            makeStage2Train(s, { id: '214M', type: '普通', typeClass: 'local', dir: 'L', spawnOffset: 128, leg0Dwell: 20, leg1Dwell: 14 })
+            // 211Mと212Mが楓川でリアルに交換（先着4分・後着1.5分）
+            makeStage2Train(s, { id: '211M', type: '普通', typeClass: 'local', dir: 'R', spawnMin: 1, leg0DwellMin: 2, leg1DwellMin: 1.5 }),
+            makeStage2Train(s, { id: '212M', type: '普通', typeClass: 'local', dir: 'L', spawnMin: 5, leg0DwellMin: 4.5, leg1DwellMin: 2 }),
+            // 貨物3051レが白樺貨物側線で11分待避し、特急1003Mが両駅一線スルー通過！
+            makeStage2Train(s, { id: '3051レ', type: '貨物', typeClass: 'freight', dir: 'R', spawnMin: 17, leg0DwellMin: 11, leg1Pass: true, shirakabaRule: 'freight', trackHint: '白樺:側線待避' }),
+            makeStage2Train(s, { id: '1003M', type: '特急', typeClass: 'express', dir: 'R', spawnMin: 27, leg0Pass: true, leg1Pass: true, trackHint: '両駅通過' }),
+            makeStage2Train(s, { id: '214M', type: '普通', typeClass: 'local', dir: 'L', spawnMin: 32, leg0DwellMin: 4.5, leg1DwellMin: 2 })
           ];
         }
       },
@@ -254,13 +285,13 @@ window.TIMETABLE = (function () {
         build() {
           const s = this.startSec;
           return [
-            makeStage2Train(s, { id: '101M', type: '普通', typeClass: 'local', dir: 'R', spawnOffset: 4, leg0Dwell: 14, leg1Dwell: 14 }),
-            makeStage2Train(s, { id: '102M', type: '快速', typeClass: 'rapid', dir: 'L', spawnOffset: 20, leg0Dwell: 14, leg1Dwell: 14 }),
-            makeStage2Train(s, { id: '103M', type: '快速', typeClass: 'rapid', dir: 'R', spawnOffset: 60, leg0Dwell: 14, leg1Dwell: 14 }),
-            makeStage2Train(s, { id: '4081レ', type: '貨物', typeClass: 'freight', dir: 'L', spawnOffset: 78, leg0Pass: true, leg1Dwell: 42, shirakabaRule: 'freight', trackHint: '白樺:側線待避' }),
-            makeStage2Train(s, { id: '1002M', type: '特急', typeClass: 'express', dir: 'L', spawnOffset: 124, leg0Pass: true, leg1Pass: true, trackHint: '両駅通過' }),
-            makeStage2Train(s, { id: '105M', type: '普通', typeClass: 'local', dir: 'R', spawnOffset: 146, leg0Dwell: 14, leg1Dwell: 14 }),
-            makeStage2Train(s, { id: '106M', type: '普通', typeClass: 'local', dir: 'L', spawnOffset: 184, leg0Dwell: 14, leg1Dwell: 14 })
+            makeStage2Train(s, { id: '101M', type: '普通', typeClass: 'local', dir: 'R', spawnMin: 1, leg0DwellMin: 2, leg1DwellMin: 1.5 }),
+            makeStage2Train(s, { id: '102M', type: '快速', typeClass: 'rapid', dir: 'L', spawnMin: 5, leg0DwellMin: 4, leg1DwellMin: 2 }),
+            makeStage2Train(s, { id: '103M', type: '快速', typeClass: 'rapid', dir: 'R', spawnMin: 15, leg0DwellMin: 2, leg1DwellMin: 2 }),
+            makeStage2Train(s, { id: '4081レ', type: '貨物', typeClass: 'freight', dir: 'L', spawnMin: 19, leg0Pass: true, leg1DwellMin: 10, shirakabaRule: 'freight', trackHint: '白樺:側線待避' }),
+            makeStage2Train(s, { id: '1002M', type: '特急', typeClass: 'express', dir: 'L', spawnMin: 31, leg0Pass: true, leg1Pass: true, trackHint: '両駅通過' }),
+            makeStage2Train(s, { id: '105M', type: '普通', typeClass: 'local', dir: 'R', spawnMin: 36, leg0DwellMin: 4, leg1DwellMin: 1.5 }),
+            makeStage2Train(s, { id: '106M', type: '普通', typeClass: 'local', dir: 'L', spawnMin: 45, leg0DwellMin: 2, leg1DwellMin: 2 })
           ];
         }
       },
@@ -269,13 +300,13 @@ window.TIMETABLE = (function () {
         build() {
           const s = this.startSec;
           return [
-            makeStage2Train(s, { id: '501M', type: '快速', typeClass: 'rapid', dir: 'R', spawnOffset: 4, leg0Dwell: 14, leg1Dwell: 14 }),
-            makeStage2Train(s, { id: '502M', type: '普通', typeClass: 'local', dir: 'L', spawnOffset: 22, leg0Dwell: 16, leg1Dwell: 14 }),
-            makeStage2Train(s, { id: '5083レ', type: '貨物', typeClass: 'freight', dir: 'R', spawnOffset: 62, leg0Dwell: 46, leg1Pass: true, shirakabaRule: 'freight', trackHint: '白樺:側線待避' }),
-            makeStage2Train(s, { id: '2007M', type: '特急', typeClass: 'express', dir: 'R', spawnOffset: 104, leg0Pass: true, leg1Pass: true, trackHint: '両駅通過' }),
-            makeStage2Train(s, { id: '504M', type: '快速', typeClass: 'rapid', dir: 'L', spawnOffset: 118, leg0Dwell: 18, leg1Dwell: 14 }),
-            makeStage2Train(s, { id: '505M', type: '普通', typeClass: 'local', dir: 'R', spawnOffset: 164, leg0Dwell: 14, leg1Dwell: 14 }),
-            makeStage2Train(s, { id: '506M', type: '普通', typeClass: 'local', dir: 'L', spawnOffset: 188, leg0Dwell: 14, leg1Dwell: 14 })
+            makeStage2Train(s, { id: '501M', type: '快速', typeClass: 'rapid', dir: 'R', spawnMin: 1, leg0DwellMin: 2, leg1DwellMin: 1.5 }),
+            makeStage2Train(s, { id: '502M', type: '普通', typeClass: 'local', dir: 'L', spawnMin: 5.5, leg0DwellMin: 4.5, leg1DwellMin: 2 }),
+            makeStage2Train(s, { id: '5083レ', type: '貨物', typeClass: 'freight', dir: 'R', spawnMin: 15.5, leg0DwellMin: 11, leg1Pass: true, shirakabaRule: 'freight', trackHint: '白樺:側線待避' }),
+            makeStage2Train(s, { id: '2007M', type: '特急', typeClass: 'express', dir: 'R', spawnMin: 26, leg0Pass: true, leg1Pass: true, trackHint: '両駅通過' }),
+            makeStage2Train(s, { id: '504M', type: '快速', typeClass: 'rapid', dir: 'L', spawnMin: 29.5, leg0DwellMin: 4.5, leg1DwellMin: 2 }),
+            makeStage2Train(s, { id: '505M', type: '普通', typeClass: 'local', dir: 'R', spawnMin: 41, leg0DwellMin: 2, leg1DwellMin: 1.5 }),
+            makeStage2Train(s, { id: '506M', type: '普通', typeClass: 'local', dir: 'L', spawnMin: 47, leg0DwellMin: 2, leg1DwellMin: 2 })
           ];
         }
       },
@@ -285,29 +316,29 @@ window.TIMETABLE = (function () {
           const s = (8 + Math.floor(Math.random() * 11)) * 3600;
           this.startSec = s;
           const trains = [];
-          let lastR = -999, lastL = -999, cursor = 5;
+          let lastR = -99, lastL = -99, cursorMin = 1;
           let dNum = 301, uNum = 302, hasFreight = false;
           for (let i = 0; i < 6; i++) {
             const dir = i % 2 === 0 ? 'R' : 'L';
-            if (dir === 'R') { cursor = Math.max(cursor, lastR + 48); lastR = cursor; }
-            else { cursor = Math.max(cursor, lastL + 48); lastL = cursor; }
+            if (dir === 'R') { cursorMin = Math.max(cursorMin, lastR + 12); lastR = cursorMin; }
+            else { cursorMin = Math.max(cursorMin, lastL + 12); lastL = cursorMin; }
             let kind = (!hasFreight && (i === 2 || i === 3)) ? 'freight' : (Math.random() < 0.5 ? 'local' : Math.random() < 0.8 ? 'rapid' : 'express');
             if (kind === 'freight') {
               hasFreight = true;
               const isDown = dir === 'R';
               trains.push(makeStage2Train(s, {
-                id: `${6051 + i}レ`, type: '貨物', typeClass: 'freight', dir, spawnOffset: cursor,
-                leg0Dwell: isDown ? 42 : 0, leg0Pass: !isDown, leg1Dwell: isDown ? 0 : 42, leg1Pass: isDown,
+                id: `${6051 + i}レ`, type: '貨物', typeClass: 'freight', dir, spawnMin: cursorMin,
+                leg0DwellMin: isDown ? 10 : 0, leg0Pass: !isDown, leg1DwellMin: isDown ? 0 : 10, leg1Pass: isDown,
                 shirakabaRule: 'freight', trackHint: '白樺:側線待避'
               }));
             } else if (kind === 'express') {
               const num = dir === 'R' ? (dNum += 2) : (uNum += 2);
-              trains.push(makeStage2Train(s, { id: `${3000 + num}M`, type: '特急', typeClass: 'express', dir, spawnOffset: cursor, leg0Pass: true, leg1Pass: true, trackHint: '両駅通過' }));
+              trains.push(makeStage2Train(s, { id: `${3000 + num}M`, type: '特急', typeClass: 'express', dir, spawnMin: cursorMin, leg0Pass: true, leg1Pass: true, trackHint: '両駅通過' }));
             } else {
               const num = dir === 'R' ? (dNum += 2) : (uNum += 2);
-              trains.push(makeStage2Train(s, { id: `${num}M`, type: kind === 'rapid' ? '快速' : '普通', typeClass: kind, dir, spawnOffset: cursor, leg0Dwell: 14, leg1Dwell: 14 }));
+              trains.push(makeStage2Train(s, { id: `${num}M`, type: kind === 'rapid' ? '快速' : '普通', typeClass: kind, dir, spawnMin: cursorMin, leg0DwellMin: i % 2 === 0 ? 2 : 4, leg1DwellMin: 2 }));
             }
-            cursor += (i % 2 === 0) ? 22 : 36;
+            cursorMin += (i % 2 === 0) ? 5 : 9;
           }
           trains.sort((a, b) => a.spawnTime - b.spawnTime);
           return trains;
@@ -321,16 +352,13 @@ window.TIMETABLE = (function () {
         build() {
           const s = this.startSec;
           return [
-            // Down: Local waits on 2番線 while Express overtakes on 1番線!
-            makeStage3Train(s, { id: '711M', type: '普通', typeClass: 'local', dir: 'R', spawnOffset: 4, dwell: 36, preferWait: true }),
-            // Up: Simultaneous arrival on double track!
-            makeStage3Train(s, { id: '712M', type: '普通', typeClass: 'local', dir: 'L', spawnOffset: 8, dwell: 36, preferWait: true }),
-            makeStage3Train(s, { id: '3001M', type: '特急', typeClass: 'express', dir: 'R', spawnOffset: 28, isPass: true }),
-            makeStage3Train(s, { id: '3002M', type: '特急', typeClass: 'express', dir: 'L', spawnOffset: 34, isPass: true }),
-            // Up Freight into 貨物側線 (5T), overtaken by Up Rapid on 4T!
-            makeStage3Train(s, { id: '5082レ', type: '貨物', typeClass: 'freight', dir: 'L', spawnOffset: 68, dwell: 42 }),
-            makeStage3Train(s, { id: '713M', type: '快速', typeClass: 'rapid', dir: 'R', spawnOffset: 76, dwell: 16 }),
-            makeStage3Train(s, { id: '714M', type: '快速', typeClass: 'rapid', dir: 'L', spawnOffset: 94, dwell: 16 })
+            makeStage3Train(s, { id: '711M', type: '普通', typeClass: 'local', dir: 'R', spawnMin: 1, dwellMin: 8, preferWait: true }),
+            makeStage3Train(s, { id: '712M', type: '普通', typeClass: 'local', dir: 'L', spawnMin: 2, dwellMin: 8, preferWait: true }),
+            makeStage3Train(s, { id: '3001M', type: '特急', typeClass: 'express', dir: 'R', spawnMin: 7, isPass: true }),
+            makeStage3Train(s, { id: '3002M', type: '特急', typeClass: 'express', dir: 'L', spawnMin: 8.5, isPass: true }),
+            makeStage3Train(s, { id: '5082レ', type: '貨物', typeClass: 'freight', dir: 'L', spawnMin: 17, dwellMin: 10 }),
+            makeStage3Train(s, { id: '713M', type: '快速', typeClass: 'rapid', dir: 'R', spawnMin: 19, dwellMin: 2.5 }),
+            makeStage3Train(s, { id: '714M', type: '快速', typeClass: 'rapid', dir: 'L', spawnMin: 23.5, dwellMin: 2.5 })
           ];
         }
       },
@@ -339,16 +367,16 @@ window.TIMETABLE = (function () {
         build() {
           const s = this.startSec;
           return [
-            makeStage3Train(s, { id: '801M', type: '普通', typeClass: 'local', dir: 'R', spawnOffset: 4, dwell: 34, preferWait: true }),
-            makeStage3Train(s, { id: '802M', type: '普通', typeClass: 'local', dir: 'L', spawnOffset: 6, dwell: 34, preferWait: true }),
-            makeStage3Train(s, { id: '3011M', type: '特急', typeClass: 'express', dir: 'R', spawnOffset: 26, isPass: true }),
-            makeStage3Train(s, { id: '3012M', type: '特急', typeClass: 'express', dir: 'L', spawnOffset: 28, isPass: true }),
-            makeStage3Train(s, { id: '4082レ', type: '貨物', typeClass: 'freight', dir: 'L', spawnOffset: 56, dwell: 46 }),
-            makeStage3Train(s, { id: '803M', type: '快速', typeClass: 'rapid', dir: 'R', spawnOffset: 62, dwell: 16 }),
-            makeStage3Train(s, { id: '804M', type: '快速', typeClass: 'rapid', dir: 'L', spawnOffset: 80, dwell: 16 }),
-            makeStage3Train(s, { id: '805M', type: '普通', typeClass: 'local', dir: 'R', spawnOffset: 96, dwell: 34, preferWait: true }),
-            makeStage3Train(s, { id: '3013M', type: '特急', typeClass: 'express', dir: 'R', spawnOffset: 118, isPass: true }),
-            makeStage3Train(s, { id: '806M', type: '普通', typeClass: 'local', dir: 'L', spawnOffset: 122, dwell: 16 })
+            makeStage3Train(s, { id: '801M', type: '普通', typeClass: 'local', dir: 'R', spawnMin: 1, dwellMin: 8, preferWait: true }),
+            makeStage3Train(s, { id: '802M', type: '普通', typeClass: 'local', dir: 'L', spawnMin: 1.5, dwellMin: 8, preferWait: true }),
+            makeStage3Train(s, { id: '3011M', type: '特急', typeClass: 'express', dir: 'R', spawnMin: 6.5, isPass: true }),
+            makeStage3Train(s, { id: '3012M', type: '特急', typeClass: 'express', dir: 'L', spawnMin: 7, isPass: true }),
+            makeStage3Train(s, { id: '4082レ', type: '貨物', typeClass: 'freight', dir: 'L', spawnMin: 14, dwellMin: 11 }),
+            makeStage3Train(s, { id: '803M', type: '快速', typeClass: 'rapid', dir: 'R', spawnMin: 15.5, dwellMin: 2.5 }),
+            makeStage3Train(s, { id: '804M', type: '快速', typeClass: 'rapid', dir: 'L', spawnMin: 20, dwellMin: 2.5 }),
+            makeStage3Train(s, { id: '805M', type: '普通', typeClass: 'local', dir: 'R', spawnMin: 24, dwellMin: 8, preferWait: true }),
+            makeStage3Train(s, { id: '3013M', type: '特急', typeClass: 'express', dir: 'R', spawnMin: 29.5, isPass: true }),
+            makeStage3Train(s, { id: '806M', type: '普通', typeClass: 'local', dir: 'L', spawnMin: 30.5, dwellMin: 2.5 })
           ];
         }
       },
@@ -357,16 +385,16 @@ window.TIMETABLE = (function () {
         build() {
           const s = this.startSec;
           return [
-            makeStage3Train(s, { id: '901M', type: '普通', typeClass: 'local', dir: 'R', spawnOffset: 4, dwell: 36, preferWait: true }),
-            makeStage3Train(s, { id: '902M', type: '快速', typeClass: 'rapid', dir: 'L', spawnOffset: 8, dwell: 16 }),
-            makeStage3Train(s, { id: '3021M', type: '特急', typeClass: 'express', dir: 'R', spawnOffset: 28, isPass: true }),
-            makeStage3Train(s, { id: '5084レ', type: '貨物', typeClass: 'freight', dir: 'L', spawnOffset: 40, dwell: 48 }),
-            makeStage3Train(s, { id: '903M', type: '快速', typeClass: 'rapid', dir: 'R', spawnOffset: 64, dwell: 16 }),
-            makeStage3Train(s, { id: '904M', type: '普通', typeClass: 'local', dir: 'L', spawnOffset: 66, dwell: 36, preferWait: true }),
-            makeStage3Train(s, { id: '3022M', type: '特急', typeClass: 'express', dir: 'L', spawnOffset: 90, isPass: true }),
-            makeStage3Train(s, { id: '905M', type: '普通', typeClass: 'local', dir: 'R', spawnOffset: 102, dwell: 34, preferWait: true }),
-            makeStage3Train(s, { id: '3023M', type: '特急', typeClass: 'express', dir: 'R', spawnOffset: 124, isPass: true }),
-            makeStage3Train(s, { id: '906M', type: '快速', typeClass: 'rapid', dir: 'L', spawnOffset: 132, dwell: 16 })
+            makeStage3Train(s, { id: '901M', type: '普通', typeClass: 'local', dir: 'R', spawnMin: 1, dwellMin: 8.5, preferWait: true }),
+            makeStage3Train(s, { id: '902M', type: '快速', typeClass: 'rapid', dir: 'L', spawnMin: 2, dwellMin: 2.5 }),
+            makeStage3Train(s, { id: '3021M', type: '特急', typeClass: 'express', dir: 'R', spawnMin: 7, isPass: true }),
+            makeStage3Train(s, { id: '5084レ', type: '貨物', typeClass: 'freight', dir: 'L', spawnMin: 10, dwellMin: 11 }),
+            makeStage3Train(s, { id: '903M', type: '快速', typeClass: 'rapid', dir: 'R', spawnMin: 16, dwellMin: 2.5 }),
+            makeStage3Train(s, { id: '904M', type: '普通', typeClass: 'local', dir: 'L', spawnMin: 16.5, dwellMin: 8.5, preferWait: true }),
+            makeStage3Train(s, { id: '3022M', type: '特急', typeClass: 'express', dir: 'L', spawnMin: 22.5, isPass: true }),
+            makeStage3Train(s, { id: '905M', type: '普通', typeClass: 'local', dir: 'R', spawnMin: 25.5, dwellMin: 8, preferWait: true }),
+            makeStage3Train(s, { id: '3023M', type: '特急', typeClass: 'express', dir: 'R', spawnMin: 31, isPass: true }),
+            makeStage3Train(s, { id: '906M', type: '快速', typeClass: 'rapid', dir: 'L', spawnMin: 33, dwellMin: 2.5 })
           ];
         }
       },
@@ -376,39 +404,37 @@ window.TIMETABLE = (function () {
           const s = (8 + Math.floor(Math.random() * 11)) * 3600;
           this.startSec = s;
           const trains = [];
-          let downT = 5, upT = 9;
+          let downM = 1, upM = 2;
           let dNum = 751, uNum = 752;
-          // 4 Down trains + 4 Up trains (including 1 Up freight & overtaking pairs)
           for (let i = 0; i < 4; i++) {
-            const isOvertakePair = (i === 0);
-            if (isOvertakePair) {
-              trains.push(makeStage3Train(s, { id: `${dNum}M`, type: '普通', typeClass: 'local', dir: 'R', spawnOffset: downT, dwell: 34, preferWait: true }));
+            if (i === 0) {
+              trains.push(makeStage3Train(s, { id: `${dNum}M`, type: '普通', typeClass: 'local', dir: 'R', spawnMin: downM, dwellMin: 8, preferWait: true }));
               dNum += 2;
-              downT += 24;
-              trains.push(makeStage3Train(s, { id: `${3000 + dNum}M`, type: '特急', typeClass: 'express', dir: 'R', spawnOffset: downT, isPass: true }));
+              downM += 6;
+              trains.push(makeStage3Train(s, { id: `${3000 + dNum}M`, type: '特急', typeClass: 'express', dir: 'R', spawnMin: downM, isPass: true }));
               dNum += 2;
-              downT += 36;
+              downM += 9;
               i++;
             } else {
               const rapid = Math.random() < 0.5;
-              trains.push(makeStage3Train(s, { id: `${dNum}M`, type: rapid ? '快速' : '普通', typeClass: rapid ? 'rapid' : 'local', dir: 'R', spawnOffset: downT, dwell: 16 }));
+              trains.push(makeStage3Train(s, { id: `${dNum}M`, type: rapid ? '快速' : '普通', typeClass: rapid ? 'rapid' : 'local', dir: 'R', spawnMin: downM, dwellMin: 2.5 }));
               dNum += 2;
-              downT += 32;
+              downM += 8;
             }
           }
           for (let i = 0; i < 4; i++) {
             if (i === 1) {
-              trains.push(makeStage3Train(s, { id: `6082レ`, type: '貨物', typeClass: 'freight', dir: 'L', spawnOffset: upT, dwell: 42 }));
-              upT += 28;
+              trains.push(makeStage3Train(s, { id: `6082レ`, type: '貨物', typeClass: 'freight', dir: 'L', spawnMin: upM, dwellMin: 10 }));
+              upM += 7;
             } else if (i === 2) {
-              trains.push(makeStage3Train(s, { id: `${3000 + uNum}M`, type: '特急', typeClass: 'express', dir: 'L', spawnOffset: upT, isPass: true }));
+              trains.push(makeStage3Train(s, { id: `${3000 + uNum}M`, type: '特急', typeClass: 'express', dir: 'L', spawnMin: upM, isPass: true }));
               uNum += 2;
-              upT += 30;
+              upM += 8;
             } else {
               const rapid = Math.random() < 0.5;
-              trains.push(makeStage3Train(s, { id: `${uNum}M`, type: rapid ? '快速' : '普通', typeClass: rapid ? 'rapid' : 'local', dir: 'L', spawnOffset: upT, dwell: 16 }));
+              trains.push(makeStage3Train(s, { id: `${uNum}M`, type: rapid ? '快速' : '普通', typeClass: rapid ? 'rapid' : 'local', dir: 'L', spawnMin: upM, dwellMin: 2.5 }));
               uNum += 2;
-              upT += 32;
+              upM += 8;
             }
           }
           trains.sort((a, b) => a.spawnTime - b.spawnTime);
@@ -424,8 +450,11 @@ window.TIMETABLE = (function () {
   }
 
   return {
+    CLOCK_SCALE,
     STAGE_SHIFTS,
     getShift,
-    formatClock
+    formatClock,
+    formatHHMM,
+    formatWait
   };
 })();

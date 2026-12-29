@@ -673,7 +673,7 @@ window.Renderer = (function () {
           badgeColor = '#fde047';
         } else if (tr.state === 'stopped') {
           const rem = Math.max(0, Math.ceil(curLeg.depTime - sim.simTime));
-          badge = `発 ${rem}秒`;
+          badge = `発 ${TIMETABLE.formatWait(rem)}`;
           badgeColor = '#8ce6de';
         } else if (curLeg.isPass) {
           badge = '通過';

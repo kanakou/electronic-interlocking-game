@@ -496,19 +496,19 @@
         return { text: `${STATION.TRACKS[tr.assignedTrack].shortName} 進入中`, cls: 'st-entering' };
       case 'stopped': {
         const rem = Math.max(0, Math.ceil(leg.depTime - sim.simTime));
-        return { text: `${STATION.TRACKS[tr.assignedTrack].shortName} 停車 (${rem}s)`, cls: 'st-stopped' };
+        return { text: `${STATION.TRACKS[tr.assignedTrack].shortName} 停車 (${TIMETABLE.formatWait(rem)})`, cls: 'st-stopped' };
       }
       case 'ready_depart': {
         const late = Math.max(0, Math.floor(sim.simTime - leg.depTime));
-        const suffix = late > 0 ? ` +${late}s` : '';
+        const suffix = late >= 30 ? ` +${TIMETABLE.formatWait(late)}` : '';
         return { text: `${STATION.TRACKS[tr.assignedTrack].shortName} 発車待${suffix}`, cls: 'st-ready' };
       }
       case 'departing_track':
       case 'departing_throat':
       case 'exiting_block':
-        return { text: tr.legIndex === 0 ? '駅間へ発車中' : '区間進出中', cls: 'st-departing' };
+        return { text: tr.legIndex < tr.legs.length - 1 ? '駅間へ発車中' : '区間進出中', cls: 'st-departing' };
       case 'completed':
-        return { text: tr.delaySec > 15 ? `完了 (+${tr.delaySec}s)` : '定時完了', cls: 'st-done' };
+        return { text: tr.delaySec > 60 ? `完了 (+${TIMETABLE.formatWait(tr.delaySec)})` : '定時完了', cls: 'st-done' };
       default:
         return { text: '-', cls: 'st-scheduled' };
     }
@@ -631,7 +631,7 @@
     const statsHtml = [
       ['完了列車数', `${ev.totalTrains} 本`],
       ['定時運行率', `${ev.onTimeRate}% (${ev.onTimeCount}/${ev.totalTrains})`],
-      ['平均遅延時間', `${ev.avgDelay} 秒`],
+      ['平均遅延時間', TIMETABLE.formatWait(ev.avgDelay)],
       ['場内信号停止', `${ev.homeStops} 回`],
       ['番線誤り', `${ev.wrongTracks} 回`],
       ['鎖錠警報回数', `${ev.lockErrors} 回`]
