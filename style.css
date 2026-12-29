@@ -1274,6 +1274,16 @@ html, body {
 .diff-normal { background: #14532d; color: #bbf7d0; }
 .diff-hard { background: #991b1b; color: #fecaca; }
 .diff-var { background: #4c1d95; color: #ddd6fe; }
+.diff-night { background: #78350f; color: #fde68a; border: 1px solid #d97706; }
+
+.shift-option-night {
+  background: linear-gradient(180deg, #1d2433 0%, #151b26 100%);
+  border-color: #4f5d7a;
+}
+
+.shift-option-night:hover {
+  border-color: #fbbf24;
+}
 
 .shift-opt-time {
   font-family: var(--font-mono);
