@@ -154,7 +154,9 @@ function chooseHomeRoute(il, tr, leg) {
       const t = STATION.TRACKS[r.destTrack];
       if (leg.trackRule === 'yard_depot') return r.destTrack === 'ST1' ? 10 : 0;
       if (leg.trackRule === 'yard_freight') return r.destTrack === 'FT1' ? 10 : 0;
+      if (leg.turnback && leg.turnback.requiredTrack) return r.destTrack === leg.turnback.requiredTrack ? 10 : 0;
       if (leg.trackRule === 'turnback2') return r.destTrack === '2T' ? 10 : 0;
+      if (leg.trackRule === 'turnback3') return r.destTrack === '3T' ? 10 : 0;
       if (leg.trackRule === 'freight' || leg.trackRule === 'freight5' || leg.trackRule === 'freight6') {
         return t && t.isFreight ? 10 : 1;
       }

@@ -557,18 +557,19 @@ window.Simulation = (function () {
       const isDepotTrack = !!(assignedObj && assignedObj.isDepot);
       const needsFreight = leg.trackRule === 'freight' || leg.trackRule === 'freight5' || leg.trackRule === 'freight6' || leg.trackRule === 'yard_freight';
       const needsDepot = leg.trackRule === 'yard_depot';
-      const needsTurnback2 = leg.trackRule === 'turnback2';
+      const requiredTbTrack = leg.turnback && leg.turnback.requiredTrack ? leg.turnback.requiredTrack : (leg.trackRule === 'turnback2' ? '2T' : (leg.trackRule === 'turnback3' ? '3T' : null));
 
       if (leg.trackRule === 'platform' && (isFreightTrack || isDepotTrack)) {
         tr.wrongTrack = true;
         this.stats.wrongTracks += 1;
         this.recordScore('wrong_track', '番線誤り', -40);
         this.emitLog('error', `【番線誤り】旅客列車${tr.id}がホームのない留置線・側線に入線しました（-40点）。`);
-      } else if (needsTurnback2 && tr.assignedTrack !== '2T') {
+      } else if (requiredTbTrack && tr.assignedTrack !== requiredTbTrack) {
         tr.wrongTrack = true;
         this.stats.wrongTracks += 1;
         this.recordScore('wrong_turnback', '折返番線誤り', -30);
-        this.emitLog('warn', `【折返番線誤り】折り返し列車${tr.id}は2番線指定ですが、${assignedObj.shortName}に入線しました（-30点）。`);
+        const reqName = STATION.TRACKS[requiredTbTrack] ? STATION.TRACKS[requiredTbTrack].shortName : requiredTbTrack;
+        this.emitLog('warn', `【折返番線誤り】折り返し列車${tr.id}は${reqName}指定ですが、${assignedObj.shortName}に入線しました（-30点）。`);
       } else if (needsDepot && tr.assignedTrack !== 'ST1') {
         tr.wrongTrack = true;
         this.stats.wrongTracks += 1;
