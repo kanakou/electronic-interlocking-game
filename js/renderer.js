@@ -671,6 +671,9 @@ window.Renderer = (function () {
         } else if (tr.state === 'held_home') {
           badge = curLeg.isShuntReverse ? '入換待' : '場内停止';
           badgeColor = curLeg.isShuntReverse ? '#38bdf8' : '#ff5252';
+        } else if (tr.state === 'approaching' && !curLeg.isShuntReverse && curLeg.homeSignal && tr.progress >= 0.35 && il.signals[curLeg.homeSignal] !== 'G') {
+          badge = `${curLeg.homeSignal}未開通`;
+          badgeColor = '#fb923c';
         } else if (tr.state === 'ready_depart') {
           badge = curLeg.expectedNextBlock === 'HD1' ? '入換待' : '発車待ち';
           badgeColor = '#fde047';

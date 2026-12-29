@@ -500,6 +500,45 @@
     }
   }
 
+  // ===== Priority & Pre-warning Helpers =====
+  function isPrewarningHomeRed(tr) {
+    if (tr.state !== 'approaching') return false;
+    const leg = sim.getCurrentLeg(tr);
+    if (!leg || leg.isShuntReverse || !leg.homeSignal) return false;
+    return tr.progress >= 0.35 && interlocking.signals[leg.homeSignal] !== 'G';
+  }
+
+  function getMostUrgentTrainId() {
+    let bestId = null;
+    let bestScore = 0;
+    const scale = sim.clockScale || 1;
+
+    for (const tr of sim.trains) {
+      if (tr.state === 'scheduled' || tr.state === 'completed') continue;
+      const leg = sim.getCurrentLeg(tr);
+      let score = 0;
+
+      if (tr.state === 'held_home') {
+        score = leg.isShuntReverse ? 72 : 100;
+      } else if (isPrewarningHomeRed(tr)) {
+        score = 75 + tr.progress * 22;
+      } else if (tr.state === 'ready_depart') {
+        const depSig = STATION.getDepartureSignalFor(tr.assignedTrack, tr.dir);
+        const depCleared = depSig && interlocking.signals[depSig.id] === 'G';
+        if (!depCleared) {
+          const latePlaySec = Math.max(0, (sim.simTime - leg.depTime) / scale);
+          score = 62 + Math.min(35, latePlaySec * 1.5);
+        }
+      }
+
+      if (score > bestScore) {
+        bestScore = score;
+        bestId = tr.id;
+      }
+    }
+    return bestId;
+  }
+
   // ===== Timetable & HUD Rendering =====
   function getTrainStatusBadge(tr) {
     const leg = sim.getCurrentLeg(tr);
@@ -507,7 +546,10 @@
       case 'scheduled':
         return { text: '接近前', cls: 'st-scheduled' };
       case 'approaching':
-        return { text: leg.approachTrack === 'BT1' ? `駅間走行 → ${leg.stationName}` : `${leg.stationName} 接近中`, cls: 'st-approaching' };
+        if (isPrewarningHomeRed(tr)) {
+          return { text: `⚠ 場内未開通 (${leg.homeSignal})`, cls: 'st-prewarn' };
+        }
+        return { text: leg.approachTrack === 'BT1' || leg.approachTrack === 'BT2' ? `駅間走行 → ${leg.stationName}` : `${leg.stationName} 接近中`, cls: 'st-approaching' };
       case 'reversing':
         return { text: '引上線 エンド交換中', cls: 'st-entering' };
       case 'held_home':
@@ -545,18 +587,23 @@
     if (!force && now - lastTimetableRender < 250) return;
     lastTimetableRender = now;
 
+    const urgentId = getMostUrgentTrainId();
+
     const rows = sim.trains.map((tr) => {
       const st = getTrainStatusBadge(tr);
       const leg = sim.getCurrentLeg(tr);
       const dirText = tr.dir === 'R' ? '下り ▶' : '◀ 上り';
       const dirCls = tr.dir === 'R' ? 'dir-down' : 'dir-up';
+      const isUrgent = tr.id === urgentId;
       const rowCls =
         tr.state === 'completed' ? 'row-done' :
-        (tr.state === 'held_home' || (tr.state === 'ready_depart' && sim.simTime > leg.depTime + 5)) ? 'row-alert' :
+        isUrgent ? 'row-priority' :
+        (tr.state === 'held_home' || isPrewarningHomeRed(tr) || (tr.state === 'ready_depart' && sim.simTime > leg.depTime + 5)) ? 'row-alert' :
         tr.state !== 'scheduled' ? 'row-active' : '';
+      const priBadge = isUrgent ? '<span class="priority-badge">⚡優先</span>' : '';
 
       return `<tr class="${rowCls}">
-        <td><strong>${tr.id}</strong></td>
+        <td><strong>${tr.id}</strong>${priBadge}</td>
         <td><span class="train-type-pill type-${tr.typeClass}">${tr.type}</span></td>
         <td><span class="dir-tag ${dirCls}">${dirText}</span></td>
         <td>${tr.col4Text}</td>
@@ -588,8 +635,28 @@
     dom.hudProgress.textContent = `${sim.stats.completedCount}/${sim.trains.length}`;
 
     const { downState, upState } = sim.getApproachStates();
-    dom.lampDown.className = 'ind-lamp' + (downState !== 'idle' ? ` ${downState}` : '');
-    dom.lampUp.className = 'ind-lamp' + (upState !== 'idle' ? ` ${upState}` : '');
+    // Pre-warning check for approaching trains whose home signal is still RED
+    let downPrewarnSig = null;
+    let upPrewarnSig = null;
+    for (const tr of sim.trains) {
+      if (tr.legIndex === 0 && isPrewarningHomeRed(tr)) {
+        const sig = sim.getCurrentLeg(tr).homeSignal;
+        if (tr.dir === 'R') downPrewarnSig = sig;
+        else upPrewarnSig = sig;
+      }
+    }
+
+    const downCls = downState === 'waiting' ? 'waiting' : downPrewarnSig ? 'prewarn' : downState;
+    const upCls = upState === 'waiting' ? 'waiting' : upPrewarnSig ? 'prewarn' : upState;
+
+    dom.lampDown.className = 'ind-lamp' + (downCls !== 'idle' ? ` ${downCls}` : '');
+    dom.lampUp.className = 'ind-lamp' + (upCls !== 'idle' ? ` ${upCls}` : '');
+    dom.lampDownText.textContent = downPrewarnSig
+      ? `${stage.approachLabels.down} ⚠ ${downPrewarnSig}未開通`
+      : stage.approachLabels.down;
+    dom.lampUpText.textContent = upPrewarnSig
+      ? `${stage.approachLabels.up} ⚠ ${upPrewarnSig}未開通`
+      : stage.approachLabels.up;
 
     dom.sysLed.className = 'status-led ' + (sim.paused ? 'led-amber' : 'led-green');
   }
