@@ -475,9 +475,25 @@ window.Simulation = (function () {
       }
 
       if (tr.state === 'exiting_block') {
-        tr.progress += (dt / 8.0) * tr.speedMult;
+        const prev = tr.progress;
+        const exitedTrack = STATION.TRACKS[tr.currentTrack];
+        const isDepot = !!(exitedTrack && exitedTrack.isDepot);
+        // Realistic block transit time: ~15s on mainline/single-track block, ~6s into depot
+        const exitDuration = isDepot ? 6.0 : 15.0;
+        tr.progress += (dt / exitDuration) * tr.speedMult;
+
+        // Release station departure route once train tail clears the exit throat (~22%)
+        // while the outer block remains RED (occupied) until the train clears the block!
+        if (prev < 0.22 && tr.progress >= 0.22 && tr.departRouteId) {
+          const released = this.interlocking.releaseRoute(tr.departRouteId);
+          if (released) {
+            SOUND.autoUnlock();
+            this.emitLog('info', `【自動解錠】${tr.id}の構内進出により、進路「${released.name}」が自動解錠されました（閉そく在線中）。`);
+          }
+          tr.departRouteId = null;
+        }
+
         if (tr.progress >= 1) {
-          const exitedTrack = STATION.TRACKS[tr.currentTrack];
           if (tr.departRouteId) {
             const released = this.interlocking.releaseRoute(tr.departRouteId);
             if (released) {
@@ -486,8 +502,10 @@ window.Simulation = (function () {
             }
             tr.departRouteId = null;
           }
-          if (exitedTrack && exitedTrack.isDepot) {
+          if (isDepot) {
             this.emitLog('ok', `【入庫完了】${tr.id}が${exitedTrack.shortName}へ入庫しました。`);
+          } else if (exitedTrack) {
+            this.emitLog('info', `【閉そく解除】${tr.id}が${exitedTrack.shortName}を通過完了しました。`);
           }
           tr.state = 'completed';
           tr.currentTrack = null;
