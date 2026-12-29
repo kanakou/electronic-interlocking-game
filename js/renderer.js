@@ -313,13 +313,10 @@ window.Renderer = (function () {
         const mastStroke = isShunt ? '#b8b0d8' : '#d0e3e1';
 
         let box, redLens, yellowLens = null, greenLens = null, whiteLens = null, plate, sigLabel;
-        const plateText = sig.dir === 'R' ? `${sig.id}▶` : `◀${sig.id}`;
 
         if (isShunt) {
-          // Shunting Signal Head (入換信号機：背面柱＋方向矢印付き角型筐体＋赤/白2灯)
+          // Shunting Signal Head (入換信号機：実物準拠の背面L字柱＋角丸筐体＋赤/白2灯)
           const rearX = sig.x - 13 * dirSign;
-          const shoulderX = sig.x + 10 * dirSign;
-          const noseX = sig.x + 16 * dirSign;
           // Rear L-mast & base foot
           g.appendChild(el('line', {
             x1: rearX, y1: sig.y - 9.5, x2: rearX, y2: sig.y + 14,
@@ -330,51 +327,42 @@ window.Renderer = (function () {
             stroke: mastStroke, 'stroke-width': 2
           }));
 
-          const polyPts = [
-            `${rearX},${sig.y - 9.5}`,
-            `${shoulderX},${sig.y - 9.5}`,
-            `${noseX},${sig.y - 1.5}`,
-            `${shoulderX},${sig.y + 6.5}`,
-            `${rearX},${sig.y + 6.5}`
-          ].join(' ');
-          box = el('polygon', {
-            points: polyPts,
-            fill: '#11131a', stroke: '#a78bfa', 'stroke-width': 1.5, 'stroke-linejoin': 'round'
+          box = el('rect', {
+            x: sig.x - 13, y: sig.y - 9.5, width: 26, height: 16, rx: 3,
+            fill: '#11131a', stroke: '#a78bfa', 'stroke-width': 1.5
           });
           g.appendChild(box);
 
           redLens = el('circle', {
-            cx: sig.x - 6 * dirSign, cy: sig.y - 1.5, r: 3.9,
+            cx: sig.x - 5 * dirSign, cy: sig.y - 1.5, r: 4.0,
             fill: '#ff2a2a', filter: 'url(#glow-red)'
           });
           whiteLens = el('circle', {
-            cx: sig.x + 4 * dirSign, cy: sig.y - 1.5, r: 3.9,
+            cx: sig.x + 5 * dirSign, cy: sig.y - 1.5, r: 4.0,
             fill: '#23272e'
           });
           g.appendChild(redLens);
           g.appendChild(whiteLens);
 
-          const plateW = 32;
-          const badgeX = sig.dir === 'R' ? sig.x + 18 : sig.x - 18 - plateW;
+          const plateW = 26;
+          const badgeX = sig.dir === 'R' ? sig.x + 16 : sig.x - 16 - plateW;
           plate = el('rect', {
             x: badgeX, y: sig.y - 8, width: plateW, height: 14, rx: 2,
             fill: '#161426', stroke: '#a78bfa', 'stroke-width': 1
           });
           sigLabel = el('text', {
             x: badgeX + plateW / 2, y: sig.y + 2.5,
-            fill: '#e9d5ff', 'font-size': 9, 'font-weight': 800,
+            fill: '#e9d5ff', 'font-size': 9.5, 'font-weight': 800,
             'font-family': 'var(--font-mono)', 'text-anchor': 'middle'
-          }, plateText);
+          }, sig.id);
           g.appendChild(plate);
           g.appendChild(sigLabel);
         } else {
-          // Main-line 3-Aspect Directional Signal Head (本線信号機：背面柱＋進行方向矢印筐体＋赤・黄・青)
-          const rearX = sig.x - 16 * dirSign;
-          const shoulderX = sig.x + 14 * dirSign;
-          const noseX = sig.x + 21 * dirSign;
-          // Rear L-mast & base foot (明確にL/Rの向きが分かる実物連動盤スタイル)
+          // Main-line 3-Aspect Signal Head (本線信号機：実物準拠の背面L字柱＋丸型筐体＋赤・黄・青)
+          const rearX = sig.x - 15 * dirSign;
+          // Rear L-mast & base foot (Rは左端柱・Lは右端柱で向きを表現)
           g.appendChild(el('line', {
-            x1: rearX, y1: sig.y - 9.5, x2: rearX, y2: sig.y + 14,
+            x1: rearX, y1: sig.y - 1.5, x2: rearX, y2: sig.y + 14,
             stroke: mastStroke, 'stroke-width': 2.2
           }));
           g.appendChild(el('line', {
@@ -382,46 +370,39 @@ window.Renderer = (function () {
             stroke: mastStroke, 'stroke-width': 2
           }));
 
-          const polyPts = [
-            `${rearX},${sig.y - 9.5}`,
-            `${shoulderX},${sig.y - 9.5}`,
-            `${noseX},${sig.y - 1.5}`,
-            `${shoulderX},${sig.y + 6.5}`,
-            `${rearX},${sig.y + 6.5}`
-          ].join(' ');
-          box = el('polygon', {
-            points: polyPts,
-            fill: '#0f1415', stroke: '#c5dad8', 'stroke-width': 1.5, 'stroke-linejoin': 'round'
+          box = el('rect', {
+            x: sig.x - 17, y: sig.y - 9.5, width: 34, height: 16, rx: 8,
+            fill: '#0f1415', stroke: '#c5dad8', 'stroke-width': 1.5
           });
           g.appendChild(box);
 
           redLens = el('circle', {
-            cx: sig.x - 9.5 * dirSign, cy: sig.y - 1.5, r: 3.7,
+            cx: sig.x - 10 * dirSign, cy: sig.y - 1.5, r: 3.9,
             fill: '#ff2a2a', filter: 'url(#glow-red)'
           });
           yellowLens = el('circle', {
-            cx: sig.x - 0.5 * dirSign, cy: sig.y - 1.5, r: 3.7,
+            cx: sig.x, cy: sig.y - 1.5, r: 3.9,
             fill: '#2b2410'
           });
           greenLens = el('circle', {
-            cx: sig.x + 8.5 * dirSign, cy: sig.y - 1.5, r: 3.7,
+            cx: sig.x + 10 * dirSign, cy: sig.y - 1.5, r: 3.9,
             fill: '#14261c'
           });
           g.appendChild(redLens);
           g.appendChild(yellowLens);
           g.appendChild(greenLens);
 
-          const plateW = 32;
-          const badgeX = sig.dir === 'R' ? sig.x + 23 : sig.x - 23 - plateW;
+          const plateW = 24;
+          const badgeX = sig.dir === 'R' ? sig.x + 20 : sig.x - 20 - plateW;
           plate = el('rect', {
             x: badgeX, y: sig.y - 8, width: plateW, height: 14, rx: 2,
             fill: '#111819', stroke: '#9db6b3', 'stroke-width': 1
           });
           sigLabel = el('text', {
             x: badgeX + plateW / 2, y: sig.y + 2.5,
-            fill: '#f1f7f6', 'font-size': 9.2, 'font-weight': 800,
+            fill: '#f1f7f6', 'font-size': 10, 'font-weight': 800,
             'font-family': 'var(--font-mono)', 'text-anchor': 'middle'
-          }, plateText);
+          }, sig.id);
           g.appendChild(plate);
           g.appendChild(sigLabel);
         }

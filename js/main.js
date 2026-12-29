@@ -532,16 +532,17 @@
     const sig = STATION.SIGNALS[signalId];
     if (!sig) return;
 
-    // Cancel mode: cancel active route on this signal (keep cancel mode active until Esc or button re-click!)
+    // Cancel mode: cancel active route on this signal and automatically exit cancel mode
     if (uiState.cancelMode) {
       const res = interlocking.cancelRouteBySignal(signalId);
+      setCancelMode(false);
       if (res.ok) {
         SOUND.routeCancel();
         if (res.pendingUnlock) {
           setStatusMessage('warn', '接近鎖錠', `${signalId}を赤（停止）に戻しました。接近列車があるため接近鎖錠が働き、${res.duration}秒後に自動解錠されます。`);
           addLog(TIMETABLE.formatClock(sim.simTime), 'warn', `【接近鎖錠】${res.route.name}の信号を停止現示へ変更。時素解錠中（${res.duration}秒）。`);
         } else {
-          setStatusMessage('warn', '進路取消', `進路「${res.route.name}」を取り消しました（取消モード継続中：Escまたはボタン再押下で解除）。`);
+          setStatusMessage('warn', '進路取消', `進路「${res.route.name}」を取り消しました。`);
           addLog(TIMETABLE.formatClock(sim.simTime), 'warn', `【進路取消】${res.route.name}を取り消しました。`);
         }
       } else {
