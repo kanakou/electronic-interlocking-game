@@ -470,16 +470,36 @@ window.Renderer = (function () {
       const il = sim.interlocking;
       const now = performance.now();
 
-      // 1. Update Turnouts
+      // 1. Update Turnouts (with smooth throw animation when transitioning N <-> R)
+      const turnoutAnim = (uiState && uiState.turnoutAnim) || {};
+      const routeClearingUntil = (uiState && uiState.routeClearingUntil) || {};
+      const blinkOn = Math.floor(now / 140) % 2 === 0;
+
       Object.entries(this.turnoutNodes).forEach(([id, node]) => {
         const pos = il.turnouts[id] || 'N';
-        const end = pos === 'N' ? node.def.normalEnd : node.def.reverseEnd;
-        node.blade.setAttribute('x2', end.x);
-        node.blade.setAttribute('y2', end.y);
-        node.blade.setAttribute('stroke', pos === 'N' ? '#ffffff' : '#ffd166');
-        node.label.textContent = `${id}${pos}`;
-        node.label.setAttribute('fill', pos === 'N' ? '#e6f7f5' : '#fde047');
-        node.tagBg.setAttribute('stroke', pos === 'N' ? '#6d8a87' : '#d97706');
+        const anim = turnoutAnim[id];
+        if (anim && now < anim.endMs) {
+          const raw = Math.max(0, Math.min(1, (now - anim.startMs) / Math.max(1, anim.endMs - anim.startMs)));
+          const t = raw * raw * (3 - 2 * raw); // smoothstep
+          const fromEnd = anim.from === 'N' ? node.def.normalEnd : node.def.reverseEnd;
+          const toEnd = anim.to === 'N' ? node.def.normalEnd : node.def.reverseEnd;
+          const x2 = fromEnd.x + (toEnd.x - fromEnd.x) * t;
+          const y2 = fromEnd.y + (toEnd.y - fromEnd.y) * t;
+          node.blade.setAttribute('x2', x2.toFixed(1));
+          node.blade.setAttribute('y2', y2.toFixed(1));
+          node.blade.setAttribute('stroke', blinkOn ? '#fbbf24' : '#f97316');
+          node.label.textContent = `${id}⇄`;
+          node.label.setAttribute('fill', blinkOn ? '#fef08a' : '#fdba74');
+          node.tagBg.setAttribute('stroke', '#f59e0b');
+        } else {
+          const end = pos === 'N' ? node.def.normalEnd : node.def.reverseEnd;
+          node.blade.setAttribute('x2', end.x);
+          node.blade.setAttribute('y2', end.y);
+          node.blade.setAttribute('stroke', pos === 'N' ? '#ffffff' : '#ffd166');
+          node.label.textContent = `${id}${pos}`;
+          node.label.setAttribute('fill', pos === 'N' ? '#e6f7f5' : '#fde047');
+          node.tagBg.setAttribute('stroke', pos === 'N' ? '#6d8a87' : '#d97706');
+        }
       });
 
       // 2. Render Route Preview
@@ -502,19 +522,32 @@ window.Renderer = (function () {
         });
       }
 
-      // 3. Render Locked Routes (Glowing White Optical Bar — 進路開通・白線点灯)
+      // 3. Render Locked Routes (Glowing White Optical Bar — 進路開通・白線点灯 / 転換中は点滅)
       this.layers.locked.innerHTML = '';
       Object.values(il.activeRoutes).forEach((ar) => {
         const pts = ar.route.polyline.map((p) => p.join(',')).join(' ');
-        this.layers.locked.appendChild(el('polyline', {
-          points: pts,
-          fill: 'none',
-          stroke: '#ffffff',
-          'stroke-width': 6.8,
-          'stroke-linecap': 'butt',
-          'stroke-linejoin': 'round',
-          filter: 'url(#glow-white)'
-        }));
+        const isThrowing = routeClearingUntil[ar.route.id] && now < routeClearingUntil[ar.route.id];
+        if (isThrowing) {
+          this.layers.locked.appendChild(el('polyline', {
+            points: pts,
+            fill: 'none',
+            stroke: blinkOn ? '#fef08a' : '#e2e8f0',
+            'stroke-width': 5.8,
+            'stroke-dasharray': '10 6',
+            'stroke-linecap': 'butt',
+            'stroke-linejoin': 'round'
+          }));
+        } else {
+          this.layers.locked.appendChild(el('polyline', {
+            points: pts,
+            fill: 'none',
+            stroke: '#ffffff',
+            'stroke-width': 6.8,
+            'stroke-linecap': 'butt',
+            'stroke-linejoin': 'round',
+            filter: 'url(#glow-white)'
+          }));
+        }
       });
 
       // 4. Render Occupied Tracks (Glowing Red Optical Bar — 軌道在線・赤点灯)
@@ -558,7 +591,9 @@ window.Renderer = (function () {
 
       // 5. Update Signal Aspects (Red / Green) & Highlighting
       Object.entries(this.signalNodes).forEach(([sigId, node]) => {
-        const aspect = il.signals[sigId] || 'R';
+        const activeForSig = il.getActiveRouteForSignal(sigId);
+        const isThrowing = activeForSig && routeClearingUntil[activeForSig.route.id] && now < routeClearingUntil[activeForSig.route.id];
+        const aspect = isThrowing ? 'R' : (il.signals[sigId] || 'R');
         const isSelected = uiState.selectedSignal === sigId || uiState.hoverSignal === sigId;
 
         if (aspect === 'G') {
@@ -573,11 +608,12 @@ window.Renderer = (function () {
           node.greenLens.removeAttribute('filter');
         }
 
-        node.box.setAttribute('stroke', isSelected ? '#fef08a' : aspect === 'G' ? '#4ade80' : '#c5dad8');
-        node.box.setAttribute('stroke-width', isSelected ? 2.4 : 1.5);
-        node.leader.setAttribute('stroke', isSelected ? '#fef08a' : aspect === 'G' ? '#4ade80' : 'rgba(220, 238, 236, 0.55)');
-        node.plate.setAttribute('stroke', isSelected ? '#fef08a' : aspect === 'G' ? '#4ade80' : '#9db6b3');
-        node.sigLabel.setAttribute('fill', isSelected ? '#fef08a' : aspect === 'G' ? '#86efac' : '#f1f7f6');
+        const borderColor = isSelected ? '#fef08a' : isThrowing ? '#fbbf24' : aspect === 'G' ? '#4ade80' : '#c5dad8';
+        node.box.setAttribute('stroke', borderColor);
+        node.box.setAttribute('stroke-width', isSelected || isThrowing ? 2.4 : 1.5);
+        node.leader.setAttribute('stroke', isSelected ? '#fef08a' : isThrowing ? '#fbbf24' : aspect === 'G' ? '#4ade80' : 'rgba(220, 238, 236, 0.55)');
+        node.plate.setAttribute('stroke', isSelected ? '#fef08a' : isThrowing ? '#fbbf24' : aspect === 'G' ? '#4ade80' : '#9db6b3');
+        node.sigLabel.setAttribute('fill', isSelected ? '#fef08a' : isThrowing ? '#fde047' : aspect === 'G' ? '#86efac' : '#f1f7f6');
       });
 
       // 6. Update Entrance & Exit Button States

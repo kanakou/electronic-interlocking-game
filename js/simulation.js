@@ -5,6 +5,7 @@ window.Simulation = (function () {
     constructor(interlocking, callbacks) {
       this.interlocking = interlocking;
       this.callbacks = callbacks || {};
+      this.isRouteVisualReady = () => true;
       this.reset('noon');
     }
 
@@ -284,7 +285,7 @@ window.Simulation = (function () {
 
         if (tr.progress >= 0.90) {
           const activeHome = this.interlocking.getActiveRouteForSignal(leg.homeSignal);
-          if (activeHome && activeHome.signalCleared) {
+          if (activeHome && activeHome.signalCleared && this.isRouteVisualReady(activeHome.route.id)) {
             this.enterHomeRoute(tr, activeHome);
           } else if (tr.progress >= 0.96) {
             tr.progress = 0.96;
@@ -316,7 +317,7 @@ window.Simulation = (function () {
 
       if (tr.state === 'held_home') {
         const activeHome = this.interlocking.getActiveRouteForSignal(leg.homeSignal);
-        if (activeHome && activeHome.signalCleared) {
+        if (activeHome && activeHome.signalCleared && this.isRouteVisualReady(activeHome.route.id)) {
           this.enterHomeRoute(tr, activeHome);
         }
         this.updateTrainXY(tr);
@@ -352,7 +353,7 @@ window.Simulation = (function () {
           if (tr.progress >= 0.80) {
             const depSig = STATION.getDepartureSignalFor(tr.assignedTrack, tr.dir);
             const activeDep = depSig ? this.interlocking.getActiveRouteForSignal(depSig.id) : null;
-            if (activeDep && activeDep.signalCleared) {
+            if (activeDep && activeDep.signalCleared && this.isRouteVisualReady(activeDep.route.id)) {
               this.startDeparture(tr, activeDep, true);
               return;
             } else if (tr.progress >= 0.88) {
@@ -403,7 +404,7 @@ window.Simulation = (function () {
       if (tr.state === 'ready_depart') {
         const depSig = STATION.getDepartureSignalFor(tr.assignedTrack, tr.dir);
         const activeDep = depSig ? this.interlocking.getActiveRouteForSignal(depSig.id) : null;
-        if (activeDep && activeDep.signalCleared) {
+        if (activeDep && activeDep.signalCleared && this.isRouteVisualReady(activeDep.route.id)) {
           this.startDeparture(tr, activeDep, false);
         }
         this.updateTrainXY(tr);
