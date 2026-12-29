@@ -24,10 +24,16 @@
     btnPause: document.getElementById('btn-pause'),
     speedBtns: Array.from(document.querySelectorAll('.speed-btn')),
     topClockBtns: Array.from(document.querySelectorAll('.clock-btn')),
+    btnTitle: document.getElementById('btn-title'),
     btnSound: document.getElementById('btn-sound'),
     btnRestart: document.getElementById('btn-restart'),
     btnShiftMenu: document.getElementById('btn-shift-menu'),
     btnHelp: document.getElementById('btn-help'),
+    startScreen: document.getElementById('start-screen'),
+    startBtnQuick: document.getElementById('start-btn-quick'),
+    startBtnStages: document.getElementById('start-btn-stages'),
+    startBtnHelp: document.getElementById('start-btn-help'),
+    startStageGrid: document.getElementById('start-stage-grid'),
     btnCancelMode: document.getElementById('btn-cancel-mode'),
     panelSection: document.querySelector('.panel-section'),
     cancelModeBanner: document.getElementById('cancel-mode-banner'),
@@ -827,6 +833,45 @@
     updateClockModeButtons();
   }
 
+  function buildStartStageCards() {
+    if (!dom.startStageGrid) return;
+    dom.startStageGrid.innerHTML = '';
+    STAGES.ORDER.forEach((sid) => {
+      const st = STAGES[sid];
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'start-stage-card';
+      btn.innerHTML = `
+        <div class="ssc-head">
+          <span class="ssc-badge">${st.badge}</span>
+          <span class="diff-tag ${st.diffClass}">${st.diffLabel}</span>
+        </div>
+        <div class="ssc-title">${st.name}</div>
+        <div class="ssc-desc">${st.desc}</div>
+      `;
+      btn.addEventListener('click', () => {
+        SOUND.click();
+        modalSelectedStageId = sid;
+        modalSelectedClockMode = st.defaultClockMode || 'game';
+        if (dom.chkHardMode) dom.chkHardMode.checked = sim.hardMode;
+        buildStageSelector();
+        dom.modalShift.hidden = false;
+      });
+      dom.startStageGrid.appendChild(btn);
+    });
+  }
+
+  function openStartScreen() {
+    sim.paused = true;
+    uiState.selectedSignal = null;
+    setCancelMode(false);
+    dom.modalShift.hidden = true;
+    dom.modalHelp.hidden = true;
+    dom.modalResult.hidden = true;
+    if (dom.startScreen) dom.startScreen.hidden = false;
+    updatePauseButton();
+  }
+
   function applyStageChrome() {
     const stage = STATION.getStage();
     dom.brandTitle.textContent = stage.fullTitle;
@@ -856,6 +901,7 @@
     buildLeverDesk();
 
     dom.logList.innerHTML = '';
+    if (dom.startScreen) dom.startScreen.hidden = true;
     dom.modalShift.hidden = true;
     dom.modalResult.hidden = true;
     updatePauseButton();
@@ -986,6 +1032,38 @@
     });
   });
 
+  if (dom.btnTitle) {
+    dom.btnTitle.addEventListener('click', () => {
+      SOUND.click();
+      openStartScreen();
+    });
+  }
+
+  if (dom.startBtnQuick) {
+    dom.startBtnQuick.addEventListener('click', () => {
+      SOUND.click();
+      startShift('noon', 'stage1', 'game', false);
+    });
+  }
+
+  if (dom.startBtnStages) {
+    dom.startBtnStages.addEventListener('click', () => {
+      SOUND.click();
+      modalSelectedStageId = sim.stageId || 'stage1';
+      modalSelectedClockMode = (STAGES[modalSelectedStageId] && STAGES[modalSelectedStageId].defaultClockMode) || 'game';
+      if (dom.chkHardMode) dom.chkHardMode.checked = sim.hardMode;
+      buildStageSelector();
+      dom.modalShift.hidden = false;
+    });
+  }
+
+  if (dom.startBtnHelp) {
+    dom.startBtnHelp.addEventListener('click', () => {
+      SOUND.click();
+      dom.modalHelp.hidden = false;
+    });
+  }
+
   dom.btnSound.addEventListener('click', () => {
     const next = !SOUND.isEnabled();
     SOUND.setEnabled(next);
@@ -1081,7 +1159,7 @@
       dom.modalHelp.hidden = true;
       dom.modalShift.hidden = true;
       setStatusMessage('info', '待機', '選択を解除しました。');
-    } else if (dom.modalShift.hidden && dom.modalHelp.hidden && dom.modalResult.hidden) {
+    } else if ((!dom.startScreen || dom.startScreen.hidden) && dom.modalShift.hidden && dom.modalHelp.hidden && dom.modalResult.hidden) {
       if (e.code === 'Space') {
         e.preventDefault();
         dom.btnPause.click();
@@ -1116,8 +1194,10 @@
     requestAnimationFrame(loop);
   }
 
-  // Boot with Stage 1 昼勤務 ready to play immediately
+  // Boot with Stage 1 rendered in background, showing Start Page first
   buildStageSelector();
+  buildStartStageCards();
   startShift('noon', 'stage1');
+  openStartScreen();
   requestAnimationFrame(loop);
 })();

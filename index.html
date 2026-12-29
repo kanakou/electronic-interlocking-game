@@ -7,6 +7,91 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
+  <!-- Start / Title Screen Overlay -->
+  <div class="start-screen" id="start-screen" role="dialog" aria-modal="true" aria-labelledby="start-title">
+    <div class="start-shell">
+      <div class="start-hero">
+        <div class="start-eyebrow">
+          <span class="status-led led-green"></span>
+          <span>CTC ELECTRONIC INTERLOCKING SIMULATOR</span>
+        </div>
+        <h1 class="start-title" id="start-title">CTC 電子連動盤シミュレーター</h1>
+        <p class="start-lead">
+          日本の鉄道信号取扱（進路てこ・始点終点ボタン方式）を再現した電子連動ゲーム。<br />
+          単線の行き違い・待避・複線ターミナル折り返し・操車場入換まで、全6ステージ × 5勤務で定時・安全運行を目指しましょう。
+        </p>
+
+        <!-- Decorative Mini Interlocking Panel Strip -->
+        <div class="start-schematic" aria-hidden="true">
+          <svg viewBox="0 0 760 76" preserveAspectRatio="xMidYMid meet">
+            <rect x="0" y="0" width="760" height="76" rx="4" fill="#253d3b" stroke="#476663" stroke-width="1.5" />
+            <!-- Track slits -->
+            <line x1="20" y1="48" x2="740" y2="48" stroke="#182020" stroke-width="7" stroke-linecap="round" />
+            <path d="M 190 48 L 245 24 L 515 24 L 570 48" fill="none" stroke="#182020" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" />
+            <!-- Occupied red section -->
+            <line x1="36" y1="48" x2="155" y2="48" stroke="#ff2b2b" stroke-width="4" stroke-linecap="round" />
+            <!-- Locked white route -->
+            <path d="M 178 48 L 190 48 L 245 24 L 515 24" fill="none" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" />
+            <!-- Green home signal -->
+            <circle cx="168" cy="34" r="6" fill="#14e865" stroke="#0c1312" stroke-width="1.5" />
+            <!-- Red opposing signal -->
+            <circle cx="595" cy="34" r="6" fill="#ff2a2a" stroke="#0c1312" stroke-width="1.5" />
+            <!-- Mini train badge -->
+            <rect x="64" y="25" width="56" height="16" rx="2" fill="#0d1112" stroke="#53666c" stroke-width="1" />
+            <text x="92" y="36.5" fill="#ff9f2e" font-family="monospace" font-size="10" font-weight="700" text-anchor="middle">101M</text>
+            <!-- Station platform -->
+            <rect x="275" y="10" width="210" height="8" rx="2" fill="#4f6d6b" />
+            <rect x="275" y="57" width="210" height="8" rx="2" fill="#4f6d6b" />
+          </svg>
+        </div>
+
+        <div class="start-actions">
+          <button type="button" class="start-cta-primary" id="start-btn-quick">
+            ▶ すぐ始める（Stage 1・昼勤務）
+          </button>
+          <button type="button" class="start-cta-secondary" id="start-btn-stages">
+            📋 ステージ・勤務を選んで始める
+          </button>
+          <button type="button" class="start-cta-ghost" id="start-btn-help">
+            ❓ 詳しい遊び方マニュアル
+          </button>
+        </div>
+      </div>
+
+      <div class="start-section">
+        <div class="start-section-head">
+          <h2>基本の遊び方（3ステップ）</h2>
+          <span class="start-section-sub">始点・終点ボタン（NX方式）で進路を構成します</span>
+        </div>
+        <div class="start-howto-grid">
+          <div class="howto-card">
+            <div class="howto-step">STEP 1</div>
+            <h3>始点ボタンを押す</h3>
+            <p>盤面の信号機横にある<strong>始点ボタン</strong>（例：<code>1R▶</code> <code>3R▶</code>）をクリックすると、開通できる終点ボタンが点滅します。</p>
+          </div>
+          <div class="howto-card">
+            <div class="howto-step">STEP 2</div>
+            <h3>終点ボタンで進路開通</h3>
+            <p>点滅中の<strong>終点ボタン</strong>（<code>1番着</code> <code>下り発▶</code> など）を押すと転てつ器が転換し、<strong>白線点灯・信号が青</strong>に変わります。</p>
+          </div>
+          <div class="howto-card">
+            <div class="howto-step">STEP 3</div>
+            <h3>安全に行き違い・定時運転</h3>
+            <p>競合や在線は連動装置が自動鎖錠。接近ブザーとダイヤ表の<strong>⚡優先</strong>表示を見ながら、場内停止や遅延なくさばきましょう。</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="start-section">
+        <div class="start-section-head">
+          <h2>ステージ一覧（クリックして勤務選択へ）</h2>
+          <span class="start-section-sub">各ステージに 昼・朝・夕・夜（貨物）・ランダム の5勤務を収録</span>
+        </div>
+        <div class="start-stage-grid" id="start-stage-grid"></div>
+      </div>
+    </div>
+  </div>
+
   <div class="app-shell">
     <!-- Top Control Bar -->
     <header class="top-bar">
@@ -53,6 +138,7 @@
         </div>
 
         <div class="btn-group">
+          <button class="ctrl-btn" id="btn-title" title="タイトル画面（スタートページ）に戻る">🏠 タイトル</button>
           <button class="ctrl-btn" id="btn-sound" title="効果音 ON/OFF">🔊 音</button>
           <button class="ctrl-btn" id="btn-restart" title="現在のステージ・勤務を最初からやり直す">🔄 やり直し</button>
           <button class="ctrl-btn" id="btn-shift-menu" title="ステージ・勤務ダイヤ選択">📋 ステージ・勤務</button>
