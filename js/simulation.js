@@ -24,24 +24,35 @@ window.Simulation = (function () {
 
       this.interlocking.reset();
 
-      this.trains = schedule.map((cfg) => ({
-        ...cfg,
-        legIndex: 0, // 0 = first station, 1 = second station
-        state: 'scheduled', // scheduled | approaching | held_home | entering_throat | entering_track | stopped | ready_depart | departing_track | departing_throat | exiting_block | completed
-        currentTrack: null,
-        viaTrack: null,
-        assignedTrack: null,
-        homeRouteId: null,
-        departRouteId: null,
-        prevExitThroat: null,
-        progress: 0,
-        dwellElapsed: 0,
-        wasHeldAtHome: false,
-        delaySec: 0,
-        wrongTrack: false,
-        x: -100,
-        y: -100
-      }));
+      this.trains = schedule.map((cfg) => {
+        const firstLeg = cfg.legs[0];
+        const parked = !!(firstLeg && firstLeg.startParked);
+        const tr = {
+          ...cfg,
+          dir: (firstLeg && firstLeg.dir) || cfg.dir,
+          legIndex: 0,
+          state: parked ? 'stopped' : 'scheduled',
+          currentTrack: parked ? firstLeg.startTrack : null,
+          viaTrack: null,
+          assignedTrack: parked ? firstLeg.startTrack : null,
+          homeRouteId: null,
+          departRouteId: null,
+          prevExitThroat: null,
+          activeExitThroat: null,
+          activeNextBlock: null,
+          progress: parked ? 0.15 : 0,
+          dwellElapsed: 0,
+          reverseTimer: 0,
+          wasHeldAtHome: false,
+          delaySec: 0,
+          wrongTrack: false,
+          x: -100,
+          y: -100
+        };
+        if (parked) this.updateTrainXY(tr);
+        return tr;
+      });
+      this.syncOccupancy();
 
       this.stats = {
         score: 1000,
@@ -125,7 +136,8 @@ window.Simulation = (function () {
         switch (tr.state) {
           case 'approaching':
           case 'held_home':
-            if (tr.legIndex === 1 && tr.progress < 0.18 && tr.prevExitThroat) {
+          case 'reversing':
+            if (tr.legIndex > 0 && tr.progress < 0.18 && tr.prevExitThroat) {
               add(tr.prevExitThroat);
             }
             add(leg.approachTrack);
@@ -184,18 +196,28 @@ window.Simulation = (function () {
 
       if (tr.state === 'approaching') {
         const prev = tr.progress;
-        const duration = leg.approachTrack === 'BT1' ? 12.5 : 10.5;
+        const duration = leg.approachTrack === 'BT1' ? 12.5 : (leg.approachTrack === 'HD1' ? 5.5 : 10.5);
         tr.progress += (dt / duration) * tr.speedMult;
 
-        // Release previous station's departure route once train clears its exit throat into BT1
-        if (tr.legIndex === 1 && prev < 0.20 && tr.progress >= 0.20 && tr.departRouteId) {
+        // Release previous station/shunt departure route once train clears its exit throat
+        if (tr.legIndex > 0 && prev < 0.22 && tr.progress >= 0.22 && tr.departRouteId) {
           const released = this.interlocking.releaseRoute(tr.departRouteId);
           if (released) {
             SOUND.autoUnlock();
-            this.emitLog('info', `【自動解錠】${tr.id}の駅間進入により、進路「${released.name}」が自動解錠されました。`);
+            this.emitLog('info', `【自動解錠】${tr.id}の進出により、進路「${released.name}」が自動解錠されました。`);
           }
           tr.departRouteId = null;
           tr.prevExitThroat = null;
+        }
+
+        // Shunt headshunt reversal (引上線エンド交換・折返！)
+        if (leg.isShuntReverse && tr.progress >= 0.90) {
+          tr.progress = 0.90;
+          tr.state = 'reversing';
+          tr.reverseTimer = 3.0; // 3 real seconds for cab change (エンド交換)
+          this.emitLog('info', `【エンド交換】${tr.id}が引上線（HD1）へ到着。折返し入換の準備中です。`);
+          this.updateTrainXY(tr);
+          return;
         }
 
         if (tr.progress >= 0.90) {
@@ -212,6 +234,19 @@ window.Simulation = (function () {
               this.emitLog('warn', `【場内停止】${tr.id}が${leg.stationName}${leg.homeSignal}赤のため手前で停車しました（-15点）。`);
             }
           }
+        }
+        this.updateTrainXY(tr);
+        return;
+      }
+
+      if (tr.state === 'reversing') {
+        tr.reverseTimer -= dt;
+        if (tr.reverseTimer <= 0) {
+          // Flip train direction for return shunting movement!
+          tr.dir = leg.reverseToDir || (tr.dir === 'R' ? 'L' : 'R');
+          tr.progress = 0.90;
+          tr.state = 'held_home';
+          this.emitLog('info', `【入換待】${tr.id}のエンド交換完了。${leg.homeSignal}から折返し入換進路を構成してください。`);
         }
         this.updateTrainXY(tr);
         return;
@@ -269,6 +304,18 @@ window.Simulation = (function () {
           tr.state = 'stopped';
           tr.dwellElapsed = 0;
           this.checkTrackAssignment(tr, leg);
+          if (leg.terminateInTrack) {
+            // Depot / Yard put-away complete!
+            const assignedObj = STATION.TRACKS[tr.assignedTrack];
+            const gained = tr.wrongTrack ? 60 : 180;
+            this.stats.score += gained;
+            this.stats.onTimeCount += 1;
+            this.stats.completedCount += 1;
+            tr.state = 'completed';
+            tr.currentTrack = null;
+            this.emitLog('ok', `【入庫完了】${tr.id}が${assignedObj ? assignedObj.shortName : ''}への入換入庫を完了しました（+${gained}点）。`);
+            return;
+          }
         }
 
         this.updateTrainXY(tr);
@@ -315,8 +362,10 @@ window.Simulation = (function () {
           if (hasNextLeg) {
             tr.prevExitThroat = tr.activeExitThroat || leg.exitThroat;
             tr.legIndex += 1;
+            const nextLeg = tr.legs[tr.legIndex];
+            if (nextLeg.dir) tr.dir = nextLeg.dir;
             tr.state = 'approaching';
-            tr.currentTrack = tr.legs[tr.legIndex].approachTrack;
+            tr.currentTrack = nextLeg.approachTrack;
             tr.viaTrack = null;
             tr.assignedTrack = null;
             tr.activeExitThroat = null;
@@ -366,18 +415,25 @@ window.Simulation = (function () {
     checkTrackAssignment(tr, leg) {
       const assignedObj = STATION.TRACKS[tr.assignedTrack];
       const isFreightTrack = !!(assignedObj && assignedObj.isFreight);
-      const needsFreight = leg.trackRule === 'freight' || leg.trackRule === 'freight5' || leg.trackRule === 'freight6';
+      const isDepotTrack = !!(assignedObj && assignedObj.isDepot);
+      const needsFreight = leg.trackRule === 'freight' || leg.trackRule === 'freight5' || leg.trackRule === 'freight6' || leg.trackRule === 'yard_freight';
+      const needsDepot = leg.trackRule === 'yard_depot';
 
-      if (leg.trackRule === 'platform' && isFreightTrack) {
+      if (leg.trackRule === 'platform' && (isFreightTrack || isDepotTrack)) {
         tr.wrongTrack = true;
         this.stats.wrongTracks += 1;
         this.stats.score = Math.max(0, this.stats.score - 40);
-        this.emitLog('error', `【番線誤り】旅客列車${tr.id}がホームのない貨物側線に入線しました（-40点）。`);
+        this.emitLog('error', `【番線誤り】旅客列車${tr.id}がホームのない留置線・側線に入線しました（-40点）。`);
+      } else if (needsDepot && tr.assignedTrack !== 'ST1') {
+        tr.wrongTrack = true;
+        this.stats.wrongTracks += 1;
+        this.stats.score = Math.max(0, this.stats.score - 30);
+        this.emitLog('warn', `【指定外留置線】${tr.id}は車両留置線（ST1）入庫指定ですが、${assignedObj.shortName}に入線しました（-30点）。`);
       } else if (needsFreight && !isFreightTrack) {
         tr.wrongTrack = true;
         this.stats.wrongTracks += 1;
         this.stats.score = Math.max(0, this.stats.score - 20);
-        this.emitLog('warn', `【指定外番線】貨物列車${tr.id}は貨物側線指定ですが、${assignedObj.shortName}に入線しました（-20点）。`);
+        this.emitLog('warn', `【指定外番線】貨物列車${tr.id}は貨物側線・仕訳線指定ですが、${assignedObj.shortName}に入線しました（-20点）。`);
       } else {
         this.emitLog('info', `【到着】${tr.id}が${assignedObj.shortName}に停車しました。`);
       }
@@ -426,7 +482,11 @@ window.Simulation = (function () {
       } else {
         const gained = delay <= onTimeLimit ? 50 : 20;
         this.stats.score += gained;
-        this.emitLog('ok', `【駅間発車】${tr.id}が${leg.stationName}を出発し駅間単線（BT1）へ進入（+${gained}点）。`);
+        if (activeDep.route.destTrack === 'HD1') {
+          this.emitLog('ok', `【入換発車】${tr.id}が引上線（HD1）へ入換開始（+${gained}点）。`);
+        } else {
+          this.emitLog('ok', `【駅間発車】${tr.id}が${leg.stationName}を出発し駅間単線（BT1）へ進入（+${gained}点）。`);
+        }
       }
 
       if (wasPassingSmoothly) {

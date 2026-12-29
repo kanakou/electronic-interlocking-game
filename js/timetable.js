@@ -237,6 +237,119 @@ window.TIMETABLE = (function () {
     };
   }
 
+  // ===== Stage 5 Builder (Real-Time 1:1 Shunting Yard Station: 新川操車場駅) =====
+  // mode: 'main_down' | 'main_up' | 'pullout_depot' | 'pullout_freight' | 'putaway_depot' | 'putaway_freight'
+  function makeStage5Train(startSec, cfg) {
+    const spd = speedFor(cfg.type);
+    const mode = cfg.mode;
+
+    // 1. 出庫入換 (留置1番 ST1 or 貨物仕訳線 FT1 → 引上線 HD1 で折返 → 2/3番線 → 西上り発車！)
+    if (mode === 'pullout_depot' || mode === 'pullout_freight') {
+      const startTrack = mode === 'pullout_freight' ? 'FT1' : 'ST1';
+      const pulloutTime = startSec + cfg.spawnSec;
+      const depMainTime = pulloutTime + 46;
+      return {
+        id: cfg.id,
+        type: cfg.type,
+        typeClass: cfg.typeClass,
+        dir: 'R',
+        spawnTime: startSec,
+        speedMult: spd,
+        trackHint: mode === 'pullout_freight'
+          ? '貨物庫→引上→2/3番→西発'
+          : '留置1→引上→2/3番→西発',
+        col4Text: `出庫 ${formatClock(pulloutTime)}`,
+        col5Text: `始発 ${formatClock(depMainTime)}`,
+        legs: [
+          {
+            station: 'shinkawa', stationName: '新川',
+            dir: 'R', startParked: true, startTrack,
+            approachTrack: startTrack, homeSignal: null, enterThroat: '15T', exitThroat: '15T', nextBlock: 'HD1',
+            expectedNextBlock: 'HD1',
+            arrTime: startSec, depTime: pulloutTime, dwell: cfg.spawnSec, minDwell: Math.max(2, cfg.spawnSec - 2),
+            isPass: false, trackRule: 'platform'
+          },
+          {
+            station: 'shinkawa', stationName: '新川',
+            dir: 'R', isShuntReverse: true, reverseToDir: 'L',
+            approachTrack: 'HD1', homeSignal: '14L', enterThroat: '15T', exitThroat: '13T', nextBlock: 'AT1U',
+            expectedNextBlock: 'AT1U',
+            arrTime: pulloutTime + 22, depTime: depMainTime, dwell: 16, minDwell: 10,
+            isPass: false, trackRule: 'platform'
+          }
+        ]
+      };
+    }
+
+    // 2. 入庫入換 (西本線から到着 → 2/3番線で降車 → 引上線 HD1 で折返 → 留置1番 ST1 / 貨物仕訳線 FT1 入庫完了！)
+    if (mode === 'putaway_depot' || mode === 'putaway_freight') {
+      const isFreight = mode === 'putaway_freight';
+      const spawnTime = startSec + cfg.spawnSec;
+      const arrTime = spawnTime + Math.round(19 / spd);
+      const shuntDepTime = arrTime + (cfg.dwellSec ?? 16);
+      return {
+        id: cfg.id,
+        type: cfg.type,
+        typeClass: cfg.typeClass,
+        dir: 'R',
+        spawnTime,
+        speedMult: spd,
+        trackHint: isFreight ? '2/3番→引上→貨物庫入庫' : '2/3番→引上→留置1入庫',
+        col4Text: formatClock(arrTime),
+        col5Text: `入換 ${formatClock(shuntDepTime)}`,
+        legs: [
+          {
+            station: 'shinkawa', stationName: '新川',
+            dir: 'R',
+            approachTrack: 'AT1D', homeSignal: '1R', enterThroat: '11T', exitThroat: '15T', nextBlock: 'HD1',
+            expectedNextBlock: 'HD1',
+            arrTime, depTime: shuntDepTime, dwell: cfg.dwellSec ?? 16, minDwell: 10,
+            isPass: false, trackRule: 'platform'
+          },
+          {
+            station: 'shinkawa', stationName: '新川',
+            dir: 'R', isShuntReverse: true, reverseToDir: 'L', terminateInTrack: true,
+            approachTrack: 'HD1', homeSignal: '14L', enterThroat: '15T', exitThroat: '15T', nextBlock: isFreight ? 'FT1' : 'ST1',
+            arrTime: shuntDepTime + 20, depTime: shuntDepTime + 30, dwell: 0, minDwell: 0,
+            isPass: false, trackRule: isFreight ? 'yard_freight' : 'yard_depot'
+          }
+        ]
+      };
+    }
+
+    // 3. 本線列車 (main_down / main_up)
+    const isDown = mode === 'main_down';
+    const spawnTime = startSec + cfg.spawnSec;
+    const isPass = !!cfg.isPass;
+    const dwell = isPass ? 0 : (cfg.dwellSec ?? 18);
+    const arrTime = spawnTime + Math.round(19 / spd);
+    const depTime = isPass ? arrTime + Math.round(5 / spd) : arrTime + dwell;
+
+    return {
+      id: cfg.id,
+      type: cfg.type,
+      typeClass: cfg.typeClass,
+      dir: isDown ? 'R' : 'L',
+      spawnTime,
+      speedMult: spd,
+      trackHint: cfg.trackHint || (isDown ? (isPass ? '1番通過 → 東本線' : '1・2番 → 東本線') : (isPass ? '4番通過 → 西本線' : '3・4番 → 西本線')),
+      col4Text: isPass ? '通過' : formatClock(arrTime),
+      col5Text: formatClock(depTime),
+      legs: [{
+        station: 'shinkawa', stationName: '新川',
+        dir: isDown ? 'R' : 'L',
+        approachTrack: isDown ? 'AT1D' : 'AT2U',
+        homeSignal: isDown ? '1R' : '2L',
+        enterThroat: isDown ? '11T' : '14T',
+        exitThroat: isDown ? '12T' : '13T',
+        nextBlock: isDown ? 'AT2D' : 'AT1U',
+        expectedNextBlock: isDown ? 'AT2D' : 'AT1U',
+        arrTime, depTime, dwell, minDwell: isPass ? 0 : Math.min(dwell, 10),
+        isPass, trackRule: 'platform'
+      }]
+    };
+  }
+
   // ===== Per-Stage 1-Hour Realistic Timetables =====
   const STAGE_SHIFTS = {
     stage1: {
@@ -586,6 +699,77 @@ window.TIMETABLE = (function () {
           trains.push(makeStage4Train(s, { id: `6084レ`, type: '貨物', typeClass: 'freight', routeType: 'up_main', spawnSec: upT + 56, dwellSec: 42 }));
 
           trains.sort((a, b) => a.spawnTime - b.spawnTime);
+          return trains;
+        }
+      }
+    },
+
+    // Stage 5: Real-Time 1:1 Shunting & Yard Master Timetables (出庫・入庫・貨物入換＋本線)
+    stage5: {
+      noon: {
+        id: 'noon', name: '昼勤務(入換)', startSec: 12 * 3600,
+        build() {
+          const s = this.startSec;
+          return [
+            // 留置1番に停車中の始発用編成：引上線→2/3番線→西上りへ出庫！
+            makeStage5Train(s, { id: '回101M', type: '回送', typeClass: 'rapid', mode: 'pullout_depot', spawnSec: 8 }),
+            // 本線の下り特急通過 & 上り普通
+            makeStage5Train(s, { id: '3001M', type: '特急', typeClass: 'express', mode: 'main_down', spawnSec: 18, isPass: true }),
+            makeStage5Train(s, { id: '1402M', type: '普通', typeClass: 'local', mode: 'main_up', spawnSec: 32, dwellSec: 18 }),
+            // 当駅止まりの普通：2/3番線到着→引上線→留置1番へ入庫！
+            makeStage5Train(s, { id: '1403M', type: '当駅止', typeClass: 'local', mode: 'putaway_depot', spawnSec: 52, dwellSec: 16 }),
+            // 貨物列車：2/3番線到着→引上線→貨物仕訳線(FT1)へ入庫！
+            makeStage5Train(s, { id: '5081レ', type: '貨物', typeClass: 'freight', mode: 'putaway_freight', spawnSec: 86, dwellSec: 16 }),
+            makeStage5Train(s, { id: '3002M', type: '特急', typeClass: 'express', mode: 'main_up', spawnSec: 94, isPass: true })
+          ];
+        }
+      },
+      morning: {
+        id: 'morning', name: '朝勤務(出庫ラッシュ)', startSec: 7 * 3600 + 30 * 60,
+        build() {
+          const s = this.startSec;
+          return [
+            // 留置1番＆貨物仕訳線の両方に車両が待機中！順番に出庫入換！
+            makeStage5Train(s, { id: '回201M', type: '回送', typeClass: 'rapid', mode: 'pullout_depot', spawnSec: 6 }),
+            makeStage5Train(s, { id: '4082レ', type: '貨物', typeClass: 'freight', mode: 'pullout_freight', spawnSec: 46 }),
+            makeStage5Train(s, { id: '3011M', type: '特急', typeClass: 'express', mode: 'main_down', spawnSec: 16, isPass: true }),
+            makeStage5Train(s, { id: '1502M', type: '快速', typeClass: 'rapid', mode: 'main_up', spawnSec: 26, dwellSec: 16 }),
+            makeStage5Train(s, { id: '1503M', type: '当駅止', typeClass: 'local', mode: 'putaway_depot', spawnSec: 62, dwellSec: 16 }),
+            makeStage5Train(s, { id: '3012M', type: '特急', typeClass: 'express', mode: 'main_up', spawnSec: 78, isPass: true }),
+            makeStage5Train(s, { id: '1505M', type: '普通', typeClass: 'local', mode: 'main_down', spawnSec: 96, dwellSec: 18 }),
+            makeStage5Train(s, { id: '5083レ', type: '貨物', typeClass: 'freight', mode: 'putaway_freight', spawnSec: 112, dwellSec: 16 })
+          ];
+        }
+      },
+      evening: {
+        id: 'evening', name: '夕方勤務(入庫ラッシュ)', startSec: 18 * 3600,
+        build() {
+          const s = this.startSec;
+          return [
+            makeStage5Train(s, { id: '回501M', type: '回送', typeClass: 'rapid', mode: 'pullout_depot', spawnSec: 8 }),
+            makeStage5Train(s, { id: '1801M', type: '快速', typeClass: 'rapid', mode: 'main_down', spawnSec: 14, dwellSec: 16 }),
+            makeStage5Train(s, { id: '1802M', type: '普通', typeClass: 'local', mode: 'main_up', spawnSec: 28, dwellSec: 18 }),
+            makeStage5Train(s, { id: '1803M', type: '当駅止', typeClass: 'local', mode: 'putaway_depot', spawnSec: 46, dwellSec: 16 }),
+            makeStage5Train(s, { id: '3021M', type: '特急', typeClass: 'express', mode: 'main_down', spawnSec: 66, isPass: true }),
+            makeStage5Train(s, { id: '5085レ', type: '貨物', typeClass: 'freight', mode: 'putaway_freight', spawnSec: 78, dwellSec: 16 }),
+            makeStage5Train(s, { id: '3022M', type: '特急', typeClass: 'express', mode: 'main_up', spawnSec: 94, isPass: true }),
+            makeStage5Train(s, { id: '1805M', type: '快速', typeClass: 'rapid', mode: 'main_down', spawnSec: 108, dwellSec: 16 })
+          ];
+        }
+      },
+      random: {
+        id: 'random', name: 'ランダム(入換)', startSec: 10 * 3600,
+        build() {
+          const s = (8 + Math.floor(Math.random() * 11)) * 3600;
+          this.startSec = s;
+          const trains = [
+            makeStage5Train(s, { id: '回601M', type: '回送', typeClass: 'rapid', mode: 'pullout_depot', spawnSec: 8 }),
+            makeStage5Train(s, { id: '3051M', type: '特急', typeClass: 'express', mode: 'main_down', spawnSec: 18, isPass: true }),
+            makeStage5Train(s, { id: '1602M', type: '普通', typeClass: 'local', mode: 'main_up', spawnSec: 30, dwellSec: 18 }),
+            makeStage5Train(s, { id: '1603M', type: '当駅止', typeClass: 'local', mode: 'putaway_depot', spawnSec: 50, dwellSec: 16 }),
+            makeStage5Train(s, { id: '6081レ', type: '貨物', typeClass: 'freight', mode: 'putaway_freight', spawnSec: 84, dwellSec: 16 }),
+            makeStage5Train(s, { id: '3052M', type: '特急', typeClass: 'express', mode: 'main_up', spawnSec: 98, isPass: true })
+          ];
           return trains;
         }
       }

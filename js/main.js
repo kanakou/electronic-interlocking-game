@@ -489,19 +489,23 @@
         return { text: '接近前', cls: 'st-scheduled' };
       case 'approaching':
         return { text: leg.approachTrack === 'BT1' ? `駅間走行 → ${leg.stationName}` : `${leg.stationName} 接近中`, cls: 'st-approaching' };
+      case 'reversing':
+        return { text: '引上線 エンド交換中', cls: 'st-entering' };
       case 'held_home':
-        return { text: `${leg.stationName} 場内停止`, cls: 'st-held' };
+        return { text: leg.isShuntReverse ? `引上線 ${leg.homeSignal} 入換待` : `${leg.stationName} 場内停止`, cls: leg.isShuntReverse ? 'st-ready' : 'st-held' };
       case 'entering_throat':
       case 'entering_track':
         return { text: `${STATION.TRACKS[tr.assignedTrack].shortName} 進入中`, cls: 'st-entering' };
       case 'stopped': {
         const rem = Math.max(0, Math.ceil(leg.depTime - sim.simTime));
-        return { text: `${STATION.TRACKS[tr.assignedTrack].shortName} 停車 (${TIMETABLE.formatWait(rem)})`, cls: 'st-stopped' };
+        const label = leg.startParked ? '出庫待機' : '停車';
+        return { text: `${STATION.TRACKS[tr.assignedTrack].shortName} ${label} (${TIMETABLE.formatWait(rem)})`, cls: 'st-stopped' };
       }
       case 'ready_depart': {
         const late = Math.max(0, Math.floor(sim.simTime - leg.depTime));
         const suffix = late >= 30 ? ` +${TIMETABLE.formatWait(late)}` : '';
-        return { text: `${STATION.TRACKS[tr.assignedTrack].shortName} 発車待${suffix}`, cls: 'st-ready' };
+        const action = leg.expectedNextBlock === 'HD1' ? '引上入換待' : '発車待';
+        return { text: `${STATION.TRACKS[tr.assignedTrack].shortName} ${action}${suffix}`, cls: 'st-ready' };
       }
       case 'departing_track':
       case 'departing_throat':

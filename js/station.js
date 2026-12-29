@@ -24,7 +24,7 @@ window.STATION = (function () {
 
   function getDepartureSignalFor(trackId, dir) {
     return Object.values(current.SIGNALS).find(
-      (s) => s.kind === 'departure' && s.track === trackId && s.dir === dir
+      (s) => (s.kind === 'departure' || s.kind === 'shunt') && s.track === trackId && s.dir === dir
     ) || null;
   }
 

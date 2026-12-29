@@ -665,15 +665,19 @@ window.Renderer = (function () {
         const curLeg = sim.getCurrentLeg(tr);
         let badge = null;
         let badgeColor = '#fde047';
-        if (tr.state === 'held_home') {
-          badge = '場内停止';
-          badgeColor = '#ff5252';
+        if (tr.state === 'reversing') {
+          badge = 'エンド交換';
+          badgeColor = '#38bdf8';
+        } else if (tr.state === 'held_home') {
+          badge = curLeg.isShuntReverse ? '入換待' : '場内停止';
+          badgeColor = curLeg.isShuntReverse ? '#38bdf8' : '#ff5252';
         } else if (tr.state === 'ready_depart') {
-          badge = '発車待ち';
+          badge = curLeg.expectedNextBlock === 'HD1' ? '入換待' : '発車待ち';
           badgeColor = '#fde047';
         } else if (tr.state === 'stopped') {
           const rem = Math.max(0, Math.ceil(curLeg.depTime - sim.simTime));
-          badge = `発 ${TIMETABLE.formatWait(rem)}`;
+          const prefix = curLeg.startParked ? '出庫 ' : '発 ';
+          badge = `${prefix}${TIMETABLE.formatWait(rem)}`;
           badgeColor = '#8ce6de';
         } else if (curLeg.isPass) {
           badge = '通過';
