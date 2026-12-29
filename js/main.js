@@ -19,6 +19,7 @@
     hardModePill: document.getElementById('hard-mode-pill'),
     hudScore: document.getElementById('hud-score'),
     hudProgress: document.getElementById('hud-progress'),
+    scoreToastHost: document.getElementById('score-toast-host'),
     sysLed: document.getElementById('sys-led'),
     btnPause: document.getElementById('btn-pause'),
     speedBtns: Array.from(document.querySelectorAll('.speed-btn')),
@@ -61,6 +62,7 @@
     resTitle: document.getElementById('res-title'),
     resScore: document.getElementById('res-score'),
     resStats: document.getElementById('res-stats'),
+    resBreakdown: document.getElementById('res-breakdown'),
     btnRetryShift: document.getElementById('btn-retry-shift'),
     btnChooseOther: document.getElementById('btn-choose-other'),
     modalHelp: document.getElementById('modal-help'),
@@ -93,9 +95,24 @@
     }
   }
 
+  function showScoreDelta(label, delta) {
+    if (!dom.scoreToastHost) return;
+    const toast = document.createElement('div');
+    toast.className = `score-toast ${delta >= 0 ? 'pos' : 'neg'}`;
+    const sign = delta >= 0 ? '+' : '';
+    toast.textContent = `${label} ${sign}${delta}`;
+    dom.scoreToastHost.appendChild(toast);
+    setTimeout(() => {
+      if (toast.parentNode) toast.parentNode.removeChild(toast);
+    }, 2400);
+  }
+
   const sim = new Simulation(interlocking, {
     onLog(timeStr, level, msg) {
       addLog(timeStr, level, msg);
+    },
+    onScoreDelta({ label, delta }) {
+      showScoreDelta(label, delta);
     },
     onShiftComplete(evalData) {
       showResultModal(evalData);
@@ -767,6 +784,25 @@
       </div>
     `).join('');
     dom.resStats.innerHTML = statsHtml;
+
+    if (dom.resBreakdown) {
+      const items = ev.breakdown || [];
+      const rowsHtml = [
+        `<tr><td>基本点（勤務開始）</td><td class="num">-</td><td class="num bd-pos">+1000</td></tr>`,
+        ...items.map((it) => {
+          const sign = it.total >= 0 ? '+' : '';
+          const cls = it.total >= 0 ? 'bd-pos' : 'bd-neg';
+          return `<tr><td>${it.label}</td><td class="num">${it.count}回</td><td class="num ${cls}">${sign}${it.total}</td></tr>`;
+        })
+      ].join('');
+      dom.resBreakdown.innerHTML = `
+        <div class="breakdown-title">加点・減点の内訳</div>
+        <table class="breakdown-table">
+          <thead><tr><th>項目</th><th class="num">回数</th><th class="num">合計点</th></tr></thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      `;
+    }
     dom.modalResult.hidden = false;
   }
 

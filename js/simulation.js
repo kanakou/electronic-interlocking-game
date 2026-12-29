@@ -66,6 +66,20 @@ window.Simulation = (function () {
         lockErrors: 0,
         wrongTracks: 0
       };
+      this.scoreBreakdown = {};
+    }
+
+    recordScore(key, label, delta) {
+      if (!delta) return;
+      this.stats.score = Math.max(0, this.stats.score + delta);
+      if (!this.scoreBreakdown[key]) {
+        this.scoreBreakdown[key] = { label, count: 0, total: 0 };
+      }
+      this.scoreBreakdown[key].count += 1;
+      this.scoreBreakdown[key].total += delta;
+      if (this.callbacks.onScoreDelta) {
+        this.callbacks.onScoreDelta({ label, delta });
+      }
     }
 
     emitLog(level, msg) {
@@ -267,7 +281,7 @@ window.Simulation = (function () {
             if (!tr.wasHeldAtHome) {
               tr.wasHeldAtHome = true;
               this.stats.homeStops += 1;
-              this.stats.score = Math.max(0, this.stats.score - 15);
+              this.recordScore('home_stop', '場内停止', -15);
               this.emitLog('warn', `【場内停止】${tr.id}が${leg.stationName}${leg.homeSignal}赤のため手前で停車しました（-15点）。`);
             }
           }
@@ -345,7 +359,7 @@ window.Simulation = (function () {
             // Depot / Yard put-away complete!
             const assignedObj = STATION.TRACKS[tr.assignedTrack];
             const gained = tr.wrongTrack ? 60 : 180;
-            this.stats.score += gained;
+            this.recordScore('depot_putaway', '入庫完了', gained);
             this.stats.onTimeCount += 1;
             this.stats.completedCount += 1;
             tr.state = 'completed';
@@ -476,17 +490,17 @@ window.Simulation = (function () {
       if (leg.trackRule === 'platform' && (isFreightTrack || isDepotTrack)) {
         tr.wrongTrack = true;
         this.stats.wrongTracks += 1;
-        this.stats.score = Math.max(0, this.stats.score - 40);
+        this.recordScore('wrong_track', '番線誤り', -40);
         this.emitLog('error', `【番線誤り】旅客列車${tr.id}がホームのない留置線・側線に入線しました（-40点）。`);
       } else if (needsDepot && tr.assignedTrack !== 'ST1') {
         tr.wrongTrack = true;
         this.stats.wrongTracks += 1;
-        this.stats.score = Math.max(0, this.stats.score - 30);
+        this.recordScore('wrong_depot', '指定外留置線', -30);
         this.emitLog('warn', `【指定外留置線】${tr.id}は車両留置線（ST1）入庫指定ですが、${assignedObj.shortName}に入線しました（-30点）。`);
       } else if (needsFreight && !isFreightTrack) {
         tr.wrongTrack = true;
         this.stats.wrongTracks += 1;
-        this.stats.score = Math.max(0, this.stats.score - 20);
+        this.recordScore('wrong_freight', '指定外番線', -20);
         this.emitLog('warn', `【指定外番線】貨物列車${tr.id}は貨物側線・仕訳線指定ですが、${assignedObj.shortName}に入線しました（-20点）。`);
       } else {
         this.emitLog('info', `【到着】${tr.id}が${assignedObj.shortName}に停車しました。`);
@@ -508,7 +522,7 @@ window.Simulation = (function () {
       if (leg.expectedNextBlock && activeDep.route.destTrack !== leg.expectedNextBlock) {
         tr.wrongTrack = true;
         this.stats.wrongTracks += 1;
-        this.stats.score = Math.max(0, this.stats.score - 50);
+        this.recordScore('wrong_dest', '誤方面発車', -50);
         const expName = STATION.TRACKS[leg.expectedNextBlock].shortName;
         const actName = STATION.TRACKS[activeDep.route.destTrack].shortName;
         this.emitLog('error', `【誤方面発車】${tr.id}は${expName}方面ですが、${actName}方面へ出発しました（-50点）。`);
@@ -523,25 +537,29 @@ window.Simulation = (function () {
           const smoothBonus = (!tr.wasHeldAtHome && !tr.wrongTrack) ? 60 : 0;
           const passBonus = wasPassingSmoothly ? 30 : 0;
           const gained = 120 + smoothBonus + passBonus;
-          this.stats.score += gained;
+          const key = wasPassingSmoothly ? 'ontime_pass' : 'ontime_dep';
+          const label = wasPassingSmoothly ? `${tr.type}通過` : '定時発車';
+          this.recordScore(key, label, gained);
           this.emitLog('ok', `【${wasPassingSmoothly ? '定時通過' : '定時発車'}】${tr.id}が${leg.stationName}を出発（+${gained}点）。`);
         } else {
           const unit = clockScale === 1 ? 15 : 60;
           const lateUnits = Math.ceil((delay - onTimeLimit) / unit);
           const penalty = Math.min(100, lateUnits * 20);
           const gained = Math.max(0, 90 - penalty);
-          this.stats.score += gained;
+          this.recordScore('late_dep', '遅延発車', gained);
           this.emitLog('warn', `【遅延発車】${tr.id}が${leg.stationName}を${TIMETABLE.formatWait(delay)}遅れで出発（+${gained}点）。`);
         }
       } else {
         const gained = delay <= onTimeLimit ? 50 : 20;
-        this.stats.score += gained;
         const destObj = STATION.TRACKS[activeDep.route.destTrack];
         if (activeDep.route.destTrack === 'HD1') {
+          this.recordScore('shunt_move', '入換発車', gained);
           this.emitLog('ok', `【入換発車】${tr.id}が引上線（HD1）へ入換開始（+${gained}点）。`);
         } else if (destObj && destObj.isPlatform) {
+          this.recordScore('depot_pullout', '出庫入換', gained);
           this.emitLog('ok', `【出庫入換】${tr.id}が${destObj.shortName}へ出庫開始（+${gained}点）。`);
         } else {
+          this.recordScore('interstation_dep', '駅間発車', gained);
           this.emitLog('ok', `【駅間発車】${tr.id}が${leg.stationName}を出発し${destObj ? destObj.shortName : '駅間単線'}へ進入（+${gained}点）。`);
         }
       }
@@ -599,7 +617,8 @@ window.Simulation = (function () {
         avgDelay,
         homeStops: this.stats.homeStops,
         wrongTracks: this.stats.wrongTracks,
-        lockErrors: this.stats.lockErrors
+        lockErrors: this.stats.lockErrors,
+        breakdown: Object.values(this.scoreBreakdown)
       };
     }
   }

@@ -239,6 +239,7 @@ html, body {
 }
 
 .score-cluster {
+  position: relative;
   display: flex;
   gap: 10px;
   padding: 4px 10px;
@@ -246,6 +247,48 @@ html, body {
   border: 1.5px solid #48565e;
   border-radius: 4px;
   box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.85);
+}
+
+.score-toast-host {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  pointer-events: none;
+  z-index: 40;
+}
+
+.score-toast {
+  font-size: 11.5px;
+  font-weight: 800;
+  font-family: var(--font-mono);
+  padding: 3px 9px;
+  border-radius: 4px;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+  animation: score-toast-fade 2.4s ease forwards;
+}
+
+.score-toast.pos {
+  background: #064e3b;
+  border: 1px solid #34d399;
+  color: #a7f3d0;
+}
+
+.score-toast.neg {
+  background: #7f1d1d;
+  border: 1px solid #f87171;
+  color: #fecaca;
+}
+
+@keyframes score-toast-fade {
+  0% { opacity: 0; transform: translateY(-4px); }
+  12% { opacity: 1; transform: translateY(0); }
+  80% { opacity: 1; transform: translateY(0); }
+  100% { opacity: 0; transform: translateY(-6px); }
 }
 
 .score-item {
@@ -1497,6 +1540,49 @@ html, body {
   font-weight: 800;
   color: #f1f5f9;
 }
+
+.result-breakdown {
+  background: #12181c;
+  border: 1px solid #33454e;
+  border-radius: 6px;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+}
+
+.breakdown-title {
+  font-size: 12px;
+  font-weight: 800;
+  color: #8ce6de;
+  margin-bottom: 6px;
+}
+
+.breakdown-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.breakdown-table th,
+.breakdown-table td {
+  padding: 4px 6px;
+  border-bottom: 1px solid #243239;
+}
+
+.breakdown-table th {
+  color: var(--text-muted);
+  font-weight: 700;
+  font-size: 11px;
+  text-align: left;
+}
+
+.breakdown-table td.num,
+.breakdown-table th.num {
+  text-align: right;
+  font-family: var(--font-mono);
+}
+
+.bd-pos { color: #6ee7b7; font-weight: 800; }
+.bd-neg { color: #fca5a5; font-weight: 800; }
 
 /* Help Modal */
 .help-card {
