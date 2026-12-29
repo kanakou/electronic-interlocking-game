@@ -315,16 +315,21 @@ window.Renderer = (function () {
         let box, redLens, yellowLens = null, greenLens = null, whiteLens = null, plate, sigLabel;
 
         if (isShunt) {
-          // Shunting Signal Head (入換信号機：実物準拠の背面L字柱＋角丸筐体＋赤/白2灯)
-          const rearX = sig.x - 13 * dirSign;
-          // Rear L-mast & base foot
+          // Shunting Signal Head (入換信号機：実物準拠のL字柱＋横棒＋角丸筐体＋赤/白2灯)
+          const mastX = sig.x - 19 * dirSign;
+          const headRearX = sig.x - 13 * dirSign;
+          // Base foot + Vertical mast + Horizontal bracket arm (横棒)
           g.appendChild(el('line', {
-            x1: rearX, y1: sig.y - 9.5, x2: rearX, y2: sig.y + 14,
+            x1: mastX - 4, y1: sig.y + 14, x2: mastX + 4, y2: sig.y + 14,
+            stroke: mastStroke, 'stroke-width': 2
+          }));
+          g.appendChild(el('line', {
+            x1: mastX, y1: sig.y - 1.5, x2: mastX, y2: sig.y + 14,
             stroke: mastStroke, 'stroke-width': 2.2
           }));
           g.appendChild(el('line', {
-            x1: rearX - 4, y1: sig.y + 14, x2: rearX + 4, y2: sig.y + 14,
-            stroke: mastStroke, 'stroke-width': 2
+            x1: mastX, y1: sig.y - 1.5, x2: headRearX, y2: sig.y - 1.5,
+            stroke: mastStroke, 'stroke-width': 2.2
           }));
 
           box = el('rect', {
@@ -358,16 +363,21 @@ window.Renderer = (function () {
           g.appendChild(plate);
           g.appendChild(sigLabel);
         } else {
-          // Main-line 3-Aspect Signal Head (本線信号機：実物準拠の背面L字柱＋丸型筐体＋赤・黄・青)
-          const rearX = sig.x - 15 * dirSign;
-          // Rear L-mast & base foot (Rは左端柱・Lは右端柱で向きを表現)
+          // Main-line 3-Aspect Signal Head (本線信号機：実物準拠のL字柱＋横棒＋丸型筐体＋赤・黄・青)
+          const mastX = sig.x - 23 * dirSign;
+          const headRearX = sig.x - 17 * dirSign;
+          // Base foot + Vertical mast + Horizontal bracket arm (横棒)
           g.appendChild(el('line', {
-            x1: rearX, y1: sig.y - 1.5, x2: rearX, y2: sig.y + 14,
+            x1: mastX - 4, y1: sig.y + 14, x2: mastX + 4, y2: sig.y + 14,
+            stroke: mastStroke, 'stroke-width': 2
+          }));
+          g.appendChild(el('line', {
+            x1: mastX, y1: sig.y - 1.5, x2: mastX, y2: sig.y + 14,
             stroke: mastStroke, 'stroke-width': 2.2
           }));
           g.appendChild(el('line', {
-            x1: rearX - 4, y1: sig.y + 14, x2: rearX + 4, y2: sig.y + 14,
-            stroke: mastStroke, 'stroke-width': 2
+            x1: mastX, y1: sig.y - 1.5, x2: headRearX, y2: sig.y - 1.5,
+            stroke: mastStroke, 'stroke-width': 2.2
           }));
 
           box = el('rect', {
