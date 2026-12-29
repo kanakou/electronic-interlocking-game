@@ -10,6 +10,7 @@ window.STAGES = (function () {
   const STAGE1 = {
     id: 'stage1',
     badge: 'Stage 1',
+    clockScale: 15,
     name: '白樺駅（単線・基本）',
     fullTitle: '白樺駅 電子連動制御盤',
     subtitle: 'Stage 1 ｜ 単線2面2線＋貨物側線（基本編）',
@@ -170,6 +171,7 @@ window.STAGES = (function () {
   const STAGE2 = {
     id: 'stage2',
     badge: 'Stage 2',
+    clockScale: 15,
     name: '白樺〜楓川（単線2駅CTC）',
     fullTitle: '白樺〜楓川 CTC電子連動制御盤',
     subtitle: 'Stage 2 ｜ 単線2駅連繋（白樺2面2線＋貨物側線 ⇔ 楓川2面2線）',
@@ -377,6 +379,7 @@ window.STAGES = (function () {
   const STAGE3 = {
     id: 'stage3',
     badge: 'Stage 3',
+    clockScale: 15,
     name: '桜町ターミナル（複線2面4線）',
     fullTitle: '桜町ターミナル 複線電子連動制御盤',
     subtitle: 'Stage 3 ｜ 複線2面4線＋貨物側線（上級編・高密度＆緩急接続）',
@@ -544,10 +547,258 @@ window.STAGES = (function () {
     }
   };
 
+  // =========================================================================
+  // STAGE 4: 中央ジャンクション（実時間1:1・複線本線＋単線支線分岐・3面5線＋貨物側線）
+  // =========================================================================
+  const STAGE4 = {
+    id: 'stage4',
+    badge: 'Stage 4',
+    clockScale: 1, // 実時間 1:1 モード！
+    name: '中央ジャンクション（実時間・分岐）',
+    fullTitle: '中央ジャンクション 実時間電子連動制御盤',
+    subtitle: 'Stage 4 ｜ 実時間(1:1) 複線本線＋単線支線分岐・3面5線＋貨物側線（プロ編）',
+    desc: '時計が実時間(1:1)で進む超本格ステージ。東本線(複線)と山手支線(単線)が分岐し、中線・待避線・貨物側線を駆使して方面別発着をさばきます。',
+    diffLabel: '実時間・超難',
+    diffClass: 'diff-hard',
+    viewBox: '0 0 1460 510',
+    vbW: 1460,
+    vbH: 510,
+    approachLabels: { down: '下り接近 (西本線)', up: '上り接近 (東本線・支線)' },
+    timetableHeaders: {
+      title: '運転ダイヤ（中央ジャンクション・実時間1:1）',
+      meta: '1番:下本 / 2番:下待・支線 / 3番:中線(支線・両方向) / 4番:上待 / 5番:上本 / 6番:貨物側線',
+      col4: '到着',
+      col5: '発車'
+    },
+    boardDecor: {
+      stationPlates: [{ cx: 730, w: 390, text: '中 央 ジ ャ ン ク シ ョ ン  実 時 間 連 動 盤' }],
+      dirPlates: [
+        { x: 26, y: 18, w: 132, text: '◀ 西本線（複線）' },
+        { x: 1244, y: 18, w: 186, text: '東本線（複線）＆支線（単線）▶' }
+      ],
+      extraLabels: [
+        { x: 1252, y: 214, w: 162, h: 22, text: '山手支線（単線・AT3B）' }
+      ],
+      platforms: [
+        { x: 468, y: 124, w: 464, h: 32, labelW: 152, title: '1・2番ホーム（下り・支線）', isFreight: false },
+        { x: 468, y: 274, w: 464, h: 32, labelW: 152, title: '3・4番ホーム（中線・上り）', isFreight: false },
+        { x: 468, y: 392, w: 464, h: 28, labelW: 128, title: '5番ホーム（上り本線）', isFreight: false },
+        { x: 468, y: 468, w: 464, h: 28, labelW: 146, title: '貨物側線（6番・上り待避）', isFreight: true }
+      ],
+      joints: [
+        [230, 96], [420, 96], [420, 180], [420, 248],
+        [980, 96], [980, 180], [980, 248], [1180, 96], [1180, 248],
+        [230, 372], [420, 326], [420, 372], [420, 446],
+        [980, 326], [980, 372], [980, 446], [1180, 372]
+      ]
+    },
+    leverDesk: {
+      signalLevers: [
+        { id: 'LVR-1R', title: '1R', sub: '西下場内', leftSig: null, rightSig: '1R' },
+        { id: 'LVR-3R', title: '3R', sub: '1番下発', leftSig: null, rightSig: '3R' },
+        { id: 'LVR-5R', title: '5R', sub: '2番下/支発', leftSig: null, rightSig: '5R' },
+        { id: 'LVR-3T', title: '6L / 7R', sub: '3番中線', leftSig: '6L', rightSig: '7R' },
+        { id: 'LVR-12L', title: '12L', sub: '支上場内', leftSig: '12L', rightSig: null },
+        { id: 'LVR-2L', title: '2L', sub: '東上場内', leftSig: '2L', rightSig: null },
+        { id: 'LVR-4L', title: '4L', sub: '4番上発', leftSig: '4L', rightSig: null },
+        { id: 'LVR-8L', title: '8L', sub: '5番上発', leftSig: '8L', rightSig: null },
+        { id: 'LVR-10L', title: '10L', sub: '貨物上発', leftSig: '10L', rightSig: null }
+      ],
+      turnoutKnobs: [
+        { id: '11', sub: '西下本' }, { id: '13', sub: '西下中' },
+        { id: '12', sub: '東下本' }, { id: '21', sub: '支線分' }, { id: '23', sub: '支線上' },
+        { id: '14', sub: '東上本' }, { id: '16', sub: '東上貨' },
+        { id: '15', sub: '西上本' }, { id: '17', sub: '西上中' }, { id: '19', sub: '西上貨' }
+      ]
+    },
+    TRACKS: {
+      // --- 西・下り接近 & 転てつ器 ---
+      AT1D: { id: 'AT1D', name: '西本線 下り接近（AT1D）', shortName: '下り接近', isApproach: true, segments: [{ x1: 28, y1: 96, x2: 230, y2: 96 }], labelPos: { x: 128, y: 118 } },
+      '11T': {
+        id: '11T', name: '西下り転てつ器区間（11T）', shortName: '11T', isThroat: true,
+        segments: [
+          { x1: 230, y1: 96, x2: 420, y2: 96, branch: '1T' },
+          { x1: 274, y1: 96, x2: 336, y2: 180, branch: '23T' },
+          { x1: 336, y1: 180, x2: 420, y2: 180, branch: '2T' },
+          { x1: 336, y1: 180, x2: 386, y2: 248, branch: '3T' },
+          { x1: 386, y1: 248, x2: 420, y2: 248, branch: '3T' }
+        ], labelPos: { x: 300, y: 76 }
+      },
+      // --- 駅構内 6線 ---
+      '1T': { id: '1T', name: '1番線・下り本線（1T）', shortName: '1番(下本)', isPlatform: true, segments: [{ x1: 420, y1: 96, x2: 980, y2: 96 }], labelPos: { x: 515, y: 82 } },
+      '2T': { id: '2T', name: '2番線・下り待避/支線（2T）', shortName: '2番(下待)', isPlatform: true, segments: [{ x1: 420, y1: 180, x2: 980, y2: 180 }], labelPos: { x: 515, y: 198 } },
+      '3T': { id: '3T', name: '3番線・中線/支線（3T）', shortName: '3番(中線)', isPlatform: true, segments: [{ x1: 420, y1: 248, x2: 980, y2: 248 }], labelPos: { x: 515, y: 234 } },
+      '4T': { id: '4T', name: '4番線・上り待避（4T）', shortName: '4番(上待)', isPlatform: true, segments: [{ x1: 420, y1: 326, x2: 980, y2: 326 }], labelPos: { x: 515, y: 344 } },
+      '5T': { id: '5T', name: '5番線・上り本線（5T）', shortName: '5番(上本)', isPlatform: true, segments: [{ x1: 420, y1: 372, x2: 980, y2: 372 }], labelPos: { x: 515, y: 388 } },
+      '6T': { id: '6T', name: '貨物側線（6T）', shortName: '貨物側線', isFreight: true, segments: [{ x1: 420, y1: 446, x2: 980, y2: 446 }], labelPos: { x: 515, y: 434 } },
+
+      // --- 東・下り本線進出 ---
+      '12T': {
+        id: '12T', name: '東下り転てつ器区間（12T）', shortName: '12T', isThroat: true,
+        segments: [
+          { x1: 980, y1: 96, x2: 1180, y2: 96, branch: '1T' },
+          { x1: 980, y1: 180, x2: 1052, y2: 180, branch: '2T' },
+          { x1: 1052, y1: 180, x2: 1118, y2: 96, branch: '2T' }
+        ], labelPos: { x: 1106, y: 76 }
+      },
+      AT2D: { id: 'AT2D', name: '東本線 下り進出（AT2D）', shortName: '東下り出', isApproach: true, segments: [{ x1: 1180, y1: 96, x2: 1432, y2: 96 }], labelPos: { x: 1306, y: 118 } },
+
+      // --- 東・山手支線（単線分岐！）---
+      '15T': {
+        id: '15T', name: '山手支線分岐区間（15T）', shortName: '15T', isThroat: true,
+        segments: [
+          { x1: 980, y1: 248, x2: 1180, y2: 248, branch: '3T' },
+          { x1: 980, y1: 180, x2: 1034, y2: 180, branch: '2T' },
+          { x1: 1034, y1: 180, x2: 1094, y2: 248, branch: '2T' },
+          { x1: 980, y1: 326, x2: 1042, y2: 326, branch: '4T' },
+          { x1: 1042, y1: 326, x2: 1118, y2: 248, branch: '4T' }
+        ], labelPos: { x: 1096, y: 212 }
+      },
+      AT3B: { id: 'AT3B', name: '山手支線 単線軌道（AT3B）', shortName: '支線単線', isBlock: true, segments: [{ x1: 1180, y1: 248, x2: 1432, y2: 248 }], labelPos: { x: 1306, y: 270 } },
+
+      // --- 東・上り本線接近 ---
+      '14T': {
+        id: '14T', name: '東上り転てつ器区間（14T）', shortName: '14T', isThroat: true,
+        segments: [
+          { x1: 980, y1: 372, x2: 1180, y2: 372, branch: '5T' },
+          { x1: 980, y1: 326, x2: 1058, y2: 326, branch: '4T' },
+          { x1: 1058, y1: 326, x2: 1114, y2: 372, branch: '4T' },
+          { x1: 980, y1: 446, x2: 1048, y2: 446, branch: '6T' },
+          { x1: 1048, y1: 446, x2: 1100, y2: 372, branch: '6T' }
+        ], labelPos: { x: 1074, y: 312 }
+      },
+      AT2U: { id: 'AT2U', name: '東本線 上り接近（AT2U）', shortName: '東上り接', isApproach: true, segments: [{ x1: 1180, y1: 372, x2: 1432, y2: 372 }], labelPos: { x: 1306, y: 394 } },
+
+      // --- 西・上り本線進出 ---
+      '13T': {
+        id: '13T', name: '西上り転てつ器区間（13T）', shortName: '13T', isThroat: true,
+        segments: [
+          { x1: 230, y1: 372, x2: 420, y2: 372, branch: '5T' },
+          { x1: 280, y1: 372, x2: 336, y2: 326, branch: '34T' },
+          { x1: 336, y1: 326, x2: 420, y2: 326, branch: '4T' },
+          { x1: 336, y1: 326, x2: 382, y2: 248, branch: '3T' },
+          { x1: 382, y1: 248, x2: 420, y2: 248, branch: '3T' },
+          { x1: 312, y1: 372, x2: 368, y2: 446, branch: '6T' },
+          { x1: 368, y1: 446, x2: 420, y2: 446, branch: '6T' }
+        ], labelPos: { x: 266, y: 350 }
+      },
+      AT1U: { id: 'AT1U', name: '西本線 上り進出（AT1U）', shortName: '西上り出', isApproach: true, segments: [{ x1: 28, y1: 372, x2: 230, y2: 372 }], labelPos: { x: 128, y: 394 } }
+    },
+    TURNOUTS: {
+      '11': { id: '11', name: '11号転てつ器', track: '11T', x: 274, y: 96, normalEnd: { x: 298, y: 96 }, reverseEnd: { x: 290, y: 118 }, labelPos: { x: 264, y: 118 } },
+      '13': { id: '13', name: '13号転てつ器', track: '11T', x: 336, y: 180, normalEnd: { x: 360, y: 180 }, reverseEnd: { x: 352, y: 202 }, labelPos: { x: 322, y: 200 } },
+      '12': { id: '12', name: '12号転てつ器', track: '12T', x: 1118, y: 96, normalEnd: { x: 1094, y: 96 }, reverseEnd: { x: 1102, y: 118 }, labelPos: { x: 1126, y: 118 } },
+      '21': { id: '21', name: '21号支線転てつ器', track: '15T', x: 1094, y: 248, normalEnd: { x: 1070, y: 248 }, reverseEnd: { x: 1076, y: 228 }, labelPos: { x: 1092, y: 268 } },
+      '23': { id: '23', name: '23号支線転てつ器', track: '15T', x: 1118, y: 248, normalEnd: { x: 1142, y: 248 }, reverseEnd: { x: 1100, y: 268 }, labelPos: { x: 1134, y: 270 } },
+      '14': { id: '14', name: '14号転てつ器', track: '14T', x: 1114, y: 372, normalEnd: { x: 1090, y: 372 }, reverseEnd: { x: 1096, y: 354 }, labelPos: { x: 1126, y: 392 } },
+      '16': { id: '16', name: '16号貨物転てつ器', track: '14T', x: 1100, y: 372, normalEnd: { x: 1076, y: 372 }, reverseEnd: { x: 1084, y: 392 }, labelPos: { x: 1080, y: 410 } },
+      '15': { id: '15', name: '15号転てつ器', track: '13T', x: 280, y: 372, normalEnd: { x: 304, y: 372 }, reverseEnd: { x: 298, y: 354 }, labelPos: { x: 270, y: 394 } },
+      '17': { id: '17', name: '17号中線転てつ器', track: '13T', x: 336, y: 326, normalEnd: { x: 360, y: 326 }, reverseEnd: { x: 350, y: 304 }, labelPos: { x: 322, y: 314 } },
+      '19': { id: '19', name: '19号貨物転てつ器', track: '13T', x: 312, y: 372, normalEnd: { x: 336, y: 372 }, reverseEnd: { x: 328, y: 392 }, labelPos: { x: 316, y: 410 } }
+    },
+    SIGNALS: {
+      '1R': { id: '1R', name: '1R 西下り場内', shortRole: '西下場内', kind: 'home', dir: 'R', track: 'AT1D', x: 222, y: 78, btnPos: { x: 196, y: 50 }, btnLabel: '1R▶' },
+      '3R': { id: '3R', name: '3R 1番下り出発', shortRole: '1番下発', kind: 'departure', dir: 'R', track: '1T', x: 954, y: 78, btnPos: { x: 974, y: 50 }, btnLabel: '3R▶' },
+      '5R': { id: '5R', name: '5R 2番下り/支線発', shortRole: '2番下/支', kind: 'departure', dir: 'R', track: '2T', x: 954, y: 162, btnPos: { x: 974, y: 132 }, btnLabel: '5R▶' },
+      '7R': { id: '7R', name: '7R 3番支線出発', shortRole: '3番支発', kind: 'departure', dir: 'R', track: '3T', x: 954, y: 230, btnPos: { x: 974, y: 202 }, btnLabel: '7R▶' },
+      '12L': { id: '12L', name: '12L 支線上り場内', shortRole: '支上場内', kind: 'home', dir: 'L', track: 'AT3B', x: 1188, y: 230, btnPos: { x: 1208, y: 196 }, btnLabel: '◀12L' },
+      '2L': { id: '2L', name: '2L 東上り場内', shortRole: '東上場内', kind: 'home', dir: 'L', track: 'AT2U', x: 1188, y: 354, btnPos: { x: 1212, y: 318 }, btnLabel: '◀2L' },
+      '6L': { id: '6L', name: '6L 3番上り出発', shortRole: '3番上発', kind: 'departure', dir: 'L', track: '3T', x: 444, y: 230, btnPos: { x: 416, y: 214 }, btnLabel: '◀6L' },
+      '4L': { id: '4L', name: '4L 4番上り出発', shortRole: '4番上発', kind: 'departure', dir: 'L', track: '4T', x: 444, y: 308, btnPos: { x: 416, y: 288 }, btnLabel: '◀4L' },
+      '8L': { id: '8L', name: '8L 5番上り出発', shortRole: '5番上発', kind: 'departure', dir: 'L', track: '5T', x: 444, y: 356, btnPos: { x: 416, y: 396 }, btnLabel: '◀8L' },
+      '10L': { id: '10L', name: '10L 貨物上り出発', shortRole: '貨物上発', kind: 'departure', dir: 'L', track: '6T', x: 444, y: 428, btnPos: { x: 416, y: 478 }, btnLabel: '◀10L' }
+    },
+    EXIT_BUTTONS: {
+      'EXIT-1T': { id: 'EXIT-1T', label: '1番着', targetTrack: '1T', x: 740, y: 140 },
+      'EXIT-2T': { id: 'EXIT-2T', label: '2番着', targetTrack: '2T', x: 834, y: 140 },
+      'EXIT-3T': { id: 'EXIT-3T', label: '3番着', targetTrack: '3T', x: 740, y: 290 },
+      'EXIT-4T': { id: 'EXIT-4T', label: '4番着', targetTrack: '4T', x: 834, y: 290 },
+      'EXIT-5T': { id: 'EXIT-5T', label: '5番着', targetTrack: '5T', x: 786, y: 406 },
+      'EXIT-6T': { id: 'EXIT-6T', label: '側線着', targetTrack: '6T', x: 786, y: 482 },
+      'EXIT-DOWN': { id: 'EXIT-DOWN', label: '東本線発▶', targetTrack: 'AT2D', x: 1368, y: 66 },
+      'EXIT-BR': { id: 'EXIT-BR', label: '支線発▶', targetTrack: 'AT3B', x: 1368, y: 296 },
+      'EXIT-UP': { id: 'EXIT-UP', label: '◀西上り発', targetTrack: 'AT1U', x: 96, y: 332 }
+    },
+    ROUTES: {
+      // 西下り場内 (1R) -> 1T / 2T / 3T
+      '1R-1T': { id: '1R-1T', name: '1R → 1番線（下り本線）', signal: '1R', exitBtn: 'EXIT-1T', kind: 'home', dir: 'R', fromTrack: 'AT1D', throatTrack: '11T', destTrack: '1T', lockedTracks: ['11T', '1T'], turnouts: { '11': 'N' }, polyline: [[230, 96], [420, 96], [980, 96]] },
+      '1R-2T': { id: '1R-2T', name: '1R → 2番線（下り待避/支線）', signal: '1R', exitBtn: 'EXIT-2T', kind: 'home', dir: 'R', fromTrack: 'AT1D', throatTrack: '11T', destTrack: '2T', lockedTracks: ['11T', '2T'], turnouts: { '11': 'R', '13': 'N' }, polyline: [[230, 96], [274, 96], [336, 180], [420, 180], [980, 180]] },
+      '1R-3T': { id: '1R-3T', name: '1R → 3番線（中線/支線）', signal: '1R', exitBtn: 'EXIT-3T', kind: 'home', dir: 'R', fromTrack: 'AT1D', throatTrack: '11T', destTrack: '3T', lockedTracks: ['11T', '3T'], turnouts: { '11': 'R', '13': 'R' }, polyline: [[230, 96], [274, 96], [336, 180], [386, 248], [420, 248], [980, 248]] },
+
+      // 下り出発 (東本線 & 山手支線)
+      '3R-DOWN': { id: '3R-DOWN', name: '3R → 東本線（下り）', signal: '3R', exitBtn: 'EXIT-DOWN', kind: 'departure', dir: 'R', fromTrack: '1T', throatTrack: '12T', destTrack: 'AT2D', lockedTracks: ['12T', 'AT2D'], turnouts: { '12': 'N' }, polyline: [[980, 96], [1180, 96], [1432, 96]] },
+      '5R-DOWN': { id: '5R-DOWN', name: '5R → 東本線（下り）', signal: '5R', exitBtn: 'EXIT-DOWN', kind: 'departure', dir: 'R', fromTrack: '2T', throatTrack: '12T', destTrack: 'AT2D', lockedTracks: ['12T', 'AT2D'], turnouts: { '12': 'R' }, polyline: [[980, 180], [1052, 180], [1118, 96], [1180, 96], [1432, 96]] },
+      '5R-BR': { id: '5R-BR', name: '5R → 山手支線（単線）', signal: '5R', exitBtn: 'EXIT-BR', kind: 'departure', dir: 'R', fromTrack: '2T', throatTrack: '15T', destTrack: 'AT3B', lockedTracks: ['15T', 'AT3B'], turnouts: { '21': 'R', '23': 'N' }, polyline: [[980, 180], [1034, 180], [1094, 248], [1180, 248], [1432, 248]] },
+      '7R-BR': { id: '7R-BR', name: '7R → 山手支線（単線）', signal: '7R', exitBtn: 'EXIT-BR', kind: 'departure', dir: 'R', fromTrack: '3T', throatTrack: '15T', destTrack: 'AT3B', lockedTracks: ['15T', 'AT3B'], turnouts: { '21': 'N', '23': 'N' }, polyline: [[980, 248], [1180, 248], [1432, 248]] },
+
+      // 支線上り場内 (12L) -> 3T / 4T
+      '12L-3T': { id: '12L-3T', name: '12L → 3番線（中線）', signal: '12L', exitBtn: 'EXIT-3T', kind: 'home', dir: 'L', fromTrack: 'AT3B', throatTrack: '15T', destTrack: '3T', lockedTracks: ['15T', '3T'], turnouts: { '21': 'N', '23': 'N' }, polyline: [[1180, 248], [980, 248], [420, 248]] },
+      '12L-4T': { id: '12L-4T', name: '12L → 4番線（上り待避）', signal: '12L', exitBtn: 'EXIT-4T', kind: 'home', dir: 'L', fromTrack: 'AT3B', throatTrack: '15T', destTrack: '4T', lockedTracks: ['15T', '4T'], turnouts: { '23': 'R' }, polyline: [[1180, 248], [1118, 248], [1042, 326], [980, 326], [420, 326]] },
+
+      // 東上り場内 (2L) -> 4T / 5T / 6T
+      '2L-5T': { id: '2L-5T', name: '2L → 5番線（上り本線）', signal: '2L', exitBtn: 'EXIT-5T', kind: 'home', dir: 'L', fromTrack: 'AT2U', throatTrack: '14T', destTrack: '5T', lockedTracks: ['14T', '5T'], turnouts: { '14': 'N', '16': 'N' }, polyline: [[1180, 372], [980, 372], [420, 372]] },
+      '2L-4T': { id: '2L-4T', name: '2L → 4番線（上り待避）', signal: '2L', exitBtn: 'EXIT-4T', kind: 'home', dir: 'L', fromTrack: 'AT2U', throatTrack: '14T', destTrack: '4T', lockedTracks: ['14T', '4T'], turnouts: { '14': 'R' }, polyline: [[1180, 372], [1114, 372], [1058, 326], [980, 326], [420, 326]] },
+      '2L-6T': { id: '2L-6T', name: '2L → 貨物側線（6T）', signal: '2L', exitBtn: 'EXIT-6T', kind: 'home', dir: 'L', fromTrack: 'AT2U', throatTrack: '14T', destTrack: '6T', lockedTracks: ['14T', '6T'], turnouts: { '14': 'N', '16': 'R' }, polyline: [[1180, 372], [1100, 372], [1048, 446], [980, 446], [420, 446]] },
+
+      // 西上り出発 (6L / 4L / 8L / 10L -> AT1U)
+      '6L-UP': { id: '6L-UP', name: '6L → 西本線（上り）', signal: '6L', exitBtn: 'EXIT-UP', kind: 'departure', dir: 'L', fromTrack: '3T', throatTrack: '13T', destTrack: 'AT1U', lockedTracks: ['13T', 'AT1U'], turnouts: { '15': 'R', '17': 'R' }, polyline: [[420, 248], [382, 248], [336, 326], [280, 372], [230, 372], [28, 372]] },
+      '4L-UP': { id: '4L-UP', name: '4L → 西本線（上り）', signal: '4L', exitBtn: 'EXIT-UP', kind: 'departure', dir: 'L', fromTrack: '4T', throatTrack: '13T', destTrack: 'AT1U', lockedTracks: ['13T', 'AT1U'], turnouts: { '15': 'R', '17': 'N' }, polyline: [[420, 326], [336, 326], [280, 372], [230, 372], [28, 372]] },
+      '8L-UP': { id: '8L-UP', name: '8L → 西本線（上り）', signal: '8L', exitBtn: 'EXIT-UP', kind: 'departure', dir: 'L', fromTrack: '5T', throatTrack: '13T', destTrack: 'AT1U', lockedTracks: ['13T', 'AT1U'], turnouts: { '15': 'N', '19': 'N' }, polyline: [[420, 372], [230, 372], [28, 372]] },
+      '10L-UP': { id: '10L-UP', name: '10L → 西本線（上り）', signal: '10L', exitBtn: 'EXIT-UP', kind: 'departure', dir: 'L', fromTrack: '6T', throatTrack: '13T', destTrack: 'AT1U', lockedTracks: ['13T', 'AT1U'], turnouts: { '15': 'N', '19': 'R' }, polyline: [[420, 446], [368, 446], [312, 372], [230, 372], [28, 372]] }
+    },
+    getTrackPath(trackId, dir, viaTrack) {
+      if (trackId === 'AT1D') return [[52, 96], [188, 96]];
+      if (trackId === 'AT2D') return [[1180, 96], [1432, 96]];
+      if (trackId === 'AT3B') return dir === 'R' ? [[1180, 248], [1432, 248]] : [[1408, 248], [1226, 248]];
+      if (trackId === 'AT2U') return [[1408, 372], [1226, 372]];
+      if (trackId === 'AT1U') return [[230, 372], [28, 372]];
+      if (trackId === '1T') return [[420, 96], [980, 96]];
+      if (trackId === '2T') return [[420, 180], [980, 180]];
+      if (trackId === '3T') return dir === 'R' ? [[420, 248], [980, 248]] : [[980, 248], [420, 248]];
+      if (trackId === '4T') return [[980, 326], [420, 326]];
+      if (trackId === '5T') return [[980, 372], [420, 372]];
+      if (trackId === '6T') return [[980, 446], [420, 446]];
+
+      if (trackId === '11T') {
+        if (viaTrack === '2T') return [[230, 96], [274, 96], [336, 180], [420, 180]];
+        if (viaTrack === '3T') return [[230, 96], [274, 96], [336, 180], [386, 248], [420, 248]];
+        return [[230, 96], [420, 96]];
+      }
+      if (trackId === '12T') {
+        if (viaTrack === '2T') return [[980, 180], [1052, 180], [1118, 96], [1180, 96]];
+        return [[980, 96], [1180, 96]];
+      }
+      if (trackId === '15T') {
+        if (viaTrack === '2T') return [[980, 180], [1034, 180], [1094, 248], [1180, 248]];
+        if (viaTrack === '4T') return [[1180, 248], [1118, 248], [1042, 326], [980, 326]];
+        return dir === 'R' ? [[980, 248], [1180, 248]] : [[1180, 248], [980, 248]];
+      }
+      if (trackId === '14T') {
+        if (viaTrack === '4T') return [[1180, 372], [1114, 372], [1058, 326], [980, 326]];
+        if (viaTrack === '6T') return [[1180, 372], [1100, 372], [1048, 446], [980, 446]];
+        return [[1180, 372], [980, 372]];
+      }
+      if (trackId === '13T') {
+        if (viaTrack === '3T') return [[420, 248], [382, 248], [336, 326], [280, 372], [230, 372]];
+        if (viaTrack === '4T') return [[420, 326], [336, 326], [280, 372], [230, 372]];
+        if (viaTrack === '6T') return [[420, 446], [368, 446], [312, 372], [230, 372]];
+        return [[420, 372], [230, 372]];
+      }
+      return [[730, 248], [730, 248]];
+    },
+    branchMatches(targetBranch, segBranch) {
+      if (targetBranch === segBranch) return true;
+      if ((targetBranch === '2T' || targetBranch === '3T') && segBranch === '23T') return true;
+      if ((targetBranch === '3T' || targetBranch === '4T') && segBranch === '34T') return true;
+      return false;
+    }
+  };
+
   return {
     stage1: STAGE1,
     stage2: STAGE2,
     stage3: STAGE3,
-    ORDER: ['stage1', 'stage2', 'stage3']
+    stage4: STAGE4,
+    ORDER: ['stage1', 'stage2', 'stage3', 'stage4']
   };
 })();

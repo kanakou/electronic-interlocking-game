@@ -507,8 +507,10 @@
       case 'departing_throat':
       case 'exiting_block':
         return { text: tr.legIndex < tr.legs.length - 1 ? '駅間へ発車中' : '区間進出中', cls: 'st-departing' };
-      case 'completed':
-        return { text: tr.delaySec > 60 ? `完了 (+${TIMETABLE.formatWait(tr.delaySec)})` : '定時完了', cls: 'st-done' };
+      case 'completed': {
+        const limit = (STATION.getStage().clockScale || 15) === 1 ? 15 : 60;
+        return { text: tr.delaySec > limit ? `完了 (+${TIMETABLE.formatWait(tr.delaySec)})` : '定時完了', cls: 'st-done' };
+      }
       default:
         return { text: '-', cls: 'st-scheduled' };
     }

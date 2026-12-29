@@ -124,11 +124,12 @@ window.Interlocking = (function () {
       // 3. Check track occupancy on lockedTracks
       for (const tid of route.lockedTracks) {
         if (this.isTrackOccupied(tid)) {
-          const tName = STATION.TRACKS[tid].name;
-          if (tid === 'AT1' || tid === 'AT2' || tid === 'BT1') {
+          const tObj = STATION.TRACKS[tid];
+          const tName = tObj.name;
+          if (tObj.isApproach || tObj.isBlock) {
             return {
               ok: false,
-              reason: `【単線閉そく鎖錠】${tName}に列車が在線中のため、${route.name}の出発進路は構成できません。`,
+              reason: `【閉そく在線鎖錠】${tName}に列車が在線中のため、${route.name}の出発進路は構成できません。`,
               conflictTrack: tid
             };
           }

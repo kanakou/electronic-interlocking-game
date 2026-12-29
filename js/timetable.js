@@ -183,6 +183,60 @@ window.TIMETABLE = (function () {
     };
   }
 
+  // ===== Stage 4 Builder (Real-Time 1:1 Complex Junction: 中央ジャンクション) =====
+  // clockScale = 1 (1 real second = 1 clock second!)
+  // routeType: 'down_main' | 'down_branch' | 'up_main' | 'up_branch'
+  function makeStage4Train(startSec, cfg) {
+    const spd = speedFor(cfg.type);
+    const rt = cfg.routeType;
+    const isDown = rt === 'down_main' || rt === 'down_branch';
+    const isBranch = rt === 'down_branch' || rt === 'up_branch';
+    const spawnTime = startSec + cfg.spawnSec;
+    const isPass = !!cfg.isPass;
+    const dwell = isPass ? 0 : (cfg.dwellSec ?? 22);
+    const arrTime = spawnTime + Math.round(19 / spd);
+    const depTime = isPass ? arrTime + Math.round(5 / spd) : arrTime + dwell;
+
+    const expectedNextBlock =
+      rt === 'down_main' ? 'AT2D' :
+      rt === 'down_branch' ? 'AT3B' : 'AT1U';
+
+    const defaultHint =
+      cfg.type === '貨物' ? '貨物側線(6番)' :
+      rt === 'down_branch' ? '2・3番 → 支線発▶' :
+      rt === 'up_branch' ? '支線入 → 3・4番' :
+      rt === 'down_main' ? (isPass ? '1番通過 → 東本線' : (cfg.preferWait ? '2番待避 → 東本線' : '1・2番 → 東本線')) :
+      (isPass ? '5番通過 → 西本線' : (cfg.preferWait ? '4番待避 → 西本線' : '4・5番 → 西本線'));
+
+    return {
+      id: cfg.id,
+      type: cfg.type,
+      typeClass: cfg.typeClass,
+      dir: isDown ? 'R' : 'L',
+      spawnTime,
+      speedMult: spd,
+      trackHint: cfg.trackHint || defaultHint,
+      col4Text: isPass ? '通過' : formatClock(arrTime),
+      col5Text: formatClock(depTime),
+      legs: [{
+        station: 'chuo',
+        stationName: '中央JCT',
+        approachTrack: isDown ? 'AT1D' : (isBranch ? 'AT3B' : 'AT2U'),
+        homeSignal: isDown ? '1R' : (isBranch ? '12L' : '2L'),
+        enterThroat: isDown ? '11T' : (isBranch ? '15T' : '14T'),
+        exitThroat: rt === 'down_main' ? '12T' : (rt === 'down_branch' ? '15T' : '13T'),
+        nextBlock: expectedNextBlock,
+        expectedNextBlock,
+        arrTime,
+        depTime,
+        dwell,
+        minDwell: isPass ? 0 : Math.min(dwell, 12),
+        isPass,
+        trackRule: cfg.trackRule || (cfg.type === '貨物' ? 'freight6' : 'platform')
+      }]
+    };
+  }
+
   // ===== Per-Stage 1-Hour Realistic Timetables =====
   const STAGE_SHIFTS = {
     stage1: {
@@ -437,6 +491,100 @@ window.TIMETABLE = (function () {
               upM += 8;
             }
           }
+          trains.sort((a, b) => a.spawnTime - b.spawnTime);
+          return trains;
+        }
+      }
+    },
+
+    // Stage 4: True 1:1 Real-Time Complex Junction Timetables (spawnSec & dwellSec in real seconds!)
+    stage4: {
+      noon: {
+        id: 'noon', name: '昼勤務(実時間)', startSec: 12 * 3600,
+        build() {
+          const s = this.startSec;
+          return [
+            makeStage4Train(s, { id: '1201M', type: '普通', typeClass: 'local', routeType: 'down_main', spawnSec: 4, dwellSec: 36, preferWait: true }),
+            makeStage4Train(s, { id: '702M', type: '普通', typeClass: 'local', routeType: 'up_branch', spawnSec: 10, dwellSec: 22 }),
+            makeStage4Train(s, { id: '3001M', type: '特急', typeClass: 'express', routeType: 'down_main', spawnSec: 28, isPass: true }),
+            makeStage4Train(s, { id: '1202M', type: '快速', typeClass: 'rapid', routeType: 'up_main', spawnSec: 36, dwellSec: 20 }),
+            makeStage4Train(s, { id: '703M', type: '普通', typeClass: 'local', routeType: 'down_branch', spawnSec: 58, dwellSec: 22 }),
+            makeStage4Train(s, { id: '5082レ', type: '貨物', typeClass: 'freight', routeType: 'up_main', spawnSec: 70, dwellSec: 45 }),
+            makeStage4Train(s, { id: '3002M', type: '特急', typeClass: 'express', routeType: 'up_main', spawnSec: 94, isPass: true }),
+            makeStage4Train(s, { id: '704M', type: '普通', typeClass: 'local', routeType: 'up_branch', spawnSec: 118, dwellSec: 20 })
+          ];
+        }
+      },
+      morning: {
+        id: 'morning', name: '朝勤務(実時間)', startSec: 8 * 3600 + 10 * 60,
+        build() {
+          const s = this.startSec;
+          return [
+            makeStage4Train(s, { id: '801M', type: '普通', typeClass: 'local', routeType: 'down_main', spawnSec: 4, dwellSec: 34, preferWait: true }),
+            makeStage4Train(s, { id: '802M', type: '普通', typeClass: 'local', routeType: 'up_main', spawnSec: 6, dwellSec: 34, preferWait: true }),
+            makeStage4Train(s, { id: '712M', type: '普通', typeClass: 'local', routeType: 'up_branch', spawnSec: 14, dwellSec: 20 }),
+            makeStage4Train(s, { id: '3011M', type: '特急', typeClass: 'express', routeType: 'down_main', spawnSec: 26, isPass: true }),
+            makeStage4Train(s, { id: '3012M', type: '特急', typeClass: 'express', routeType: 'up_main', spawnSec: 30, isPass: true }),
+            makeStage4Train(s, { id: '713M', type: '普通', typeClass: 'local', routeType: 'down_branch', spawnSec: 52, dwellSec: 22 }),
+            makeStage4Train(s, { id: '4082レ', type: '貨物', typeClass: 'freight', routeType: 'up_main', spawnSec: 60, dwellSec: 48 }),
+            makeStage4Train(s, { id: '803M', type: '快速', typeClass: 'rapid', routeType: 'down_main', spawnSec: 78, dwellSec: 18 }),
+            makeStage4Train(s, { id: '804M', type: '快速', typeClass: 'rapid', routeType: 'up_main', spawnSec: 86, dwellSec: 18 }),
+            makeStage4Train(s, { id: '714M', type: '普通', typeClass: 'local', routeType: 'up_branch', spawnSec: 108, dwellSec: 20 })
+          ];
+        }
+      },
+      evening: {
+        id: 'evening', name: '夕方勤務(実時間)', startSec: 18 * 3600,
+        build() {
+          const s = this.startSec;
+          return [
+            makeStage4Train(s, { id: '901M', type: '普通', typeClass: 'local', routeType: 'down_branch', spawnSec: 4, dwellSec: 22 }),
+            makeStage4Train(s, { id: '902M', type: '普通', typeClass: 'local', routeType: 'up_main', spawnSec: 8, dwellSec: 36, preferWait: true }),
+            makeStage4Train(s, { id: '903M', type: '普通', typeClass: 'local', routeType: 'down_main', spawnSec: 26, dwellSec: 34, preferWait: true }),
+            makeStage4Train(s, { id: '3022M', type: '特急', typeClass: 'express', routeType: 'up_main', spawnSec: 32, isPass: true }),
+            makeStage4Train(s, { id: '3021M', type: '特急', typeClass: 'express', routeType: 'down_main', spawnSec: 48, isPass: true }),
+            makeStage4Train(s, { id: '722M', type: '普通', typeClass: 'local', routeType: 'up_branch', spawnSec: 56, dwellSec: 20 }),
+            makeStage4Train(s, { id: '5084レ', type: '貨物', typeClass: 'freight', routeType: 'up_main', spawnSec: 68, dwellSec: 46 }),
+            makeStage4Train(s, { id: '723M', type: '普通', typeClass: 'local', routeType: 'down_branch', spawnSec: 88, dwellSec: 22 }),
+            makeStage4Train(s, { id: '904M', type: '快速', typeClass: 'rapid', routeType: 'up_main', spawnSec: 96, dwellSec: 18 }),
+            makeStage4Train(s, { id: '905M', type: '快速', typeClass: 'rapid', routeType: 'down_main', spawnSec: 112, dwellSec: 18 })
+          ];
+        }
+      },
+      random: {
+        id: 'random', name: 'ランダム(実時間)', startSec: 10 * 3600,
+        build() {
+          const s = (8 + Math.floor(Math.random() * 11)) * 3600;
+          this.startSec = s;
+          const trains = [];
+          let downT = 5, upT = 9, brT = 14;
+          let dNum = 1301, uNum = 1302, bNum = 751;
+          for (let i = 0; i < 3; i++) {
+            const isBr = (i === 1);
+            if (isBr) {
+              trains.push(makeStage4Train(s, { id: `${bNum}M`, type: '普通', typeClass: 'local', routeType: 'down_branch', spawnSec: Math.max(downT, brT + 38), dwellSec: 22 }));
+              bNum += 2;
+              downT += 34;
+              brT = Math.max(downT, brT + 48);
+            } else if (i === 0) {
+              trains.push(makeStage4Train(s, { id: `${dNum}M`, type: '普通', typeClass: 'local', routeType: 'down_main', spawnSec: downT, dwellSec: 34, preferWait: true }));
+              dNum += 2;
+              downT += 24;
+              trains.push(makeStage4Train(s, { id: `${3000 + dNum}M`, type: '特急', typeClass: 'express', routeType: 'down_main', spawnSec: downT, isPass: true }));
+              dNum += 2;
+              downT += 34;
+            } else {
+              trains.push(makeStage4Train(s, { id: `${dNum}M`, type: '快速', typeClass: 'rapid', routeType: 'down_main', spawnSec: downT, dwellSec: 20 }));
+              dNum += 2;
+              downT += 32;
+            }
+          }
+          // 1 Branch Up + 3 Main Up (including 1 freight & 1 express)
+          trains.push(makeStage4Train(s, { id: `${bNum + 1}M`, type: '普通', typeClass: 'local', routeType: 'up_branch', spawnSec: 12, dwellSec: 22 }));
+          trains.push(makeStage4Train(s, { id: `${uNum}M`, type: '普通', typeClass: 'local', routeType: 'up_main', spawnSec: upT, dwellSec: 34, preferWait: true }));
+          trains.push(makeStage4Train(s, { id: `${3000 + uNum + 2}M`, type: '特急', typeClass: 'express', routeType: 'up_main', spawnSec: upT + 26, isPass: true }));
+          trains.push(makeStage4Train(s, { id: `6084レ`, type: '貨物', typeClass: 'freight', routeType: 'up_main', spawnSec: upT + 56, dwellSec: 42 }));
+
           trains.sort((a, b) => a.spawnTime - b.spawnTime);
           return trains;
         }

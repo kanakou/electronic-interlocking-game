@@ -88,7 +88,8 @@ window.Simulation = (function () {
     step(dtReal) {
       if (this.paused || this.finished) return;
       const dtPlay = dtReal * this.speed;
-      const dtClock = dtPlay * TIMETABLE.CLOCK_SCALE;
+      const clockScale = STATION.getStage().clockScale || TIMETABLE.CLOCK_SCALE;
+      const dtClock = dtPlay * clockScale;
       this.simTime += dtClock;
 
       for (const tr of this.trains) {
@@ -144,16 +145,16 @@ window.Simulation = (function () {
             break;
           case 'departing_track':
             add(tr.assignedTrack);
-            if (tr.progress > 0.86) add(leg.exitThroat);
+            if (tr.progress > 0.86) add(tr.activeExitThroat || leg.exitThroat);
             break;
           case 'departing_throat':
             if (tr.progress < 0.22) add(tr.assignedTrack);
-            add(leg.exitThroat);
-            if (tr.progress > 0.78) add(leg.nextBlock);
+            add(tr.activeExitThroat || leg.exitThroat);
+            if (tr.progress > 0.78) add(tr.activeNextBlock || leg.nextBlock);
             break;
           case 'exiting_block':
-            if (tr.progress < 0.20) add(leg.exitThroat);
-            add(leg.nextBlock);
+            if (tr.progress < 0.20) add(tr.activeExitThroat || leg.exitThroat);
+            add(tr.activeNextBlock || leg.nextBlock);
             break;
         }
       }
@@ -275,8 +276,10 @@ window.Simulation = (function () {
       }
 
       if (tr.state === 'stopped') {
+        const clockScale = STATION.getStage().clockScale || TIMETABLE.CLOCK_SCALE;
         tr.dwellElapsed += dtClock;
-        if (tr.dwellElapsed >= leg.minDwell && this.simTime >= leg.depTime - 15) {
+        const earlyMargin = clockScale === 1 ? 1 : 15;
+        if (tr.dwellElapsed >= leg.minDwell && this.simTime >= leg.depTime - earlyMargin) {
           tr.state = 'ready_depart';
         }
         this.updateTrainXY(tr);
@@ -297,7 +300,7 @@ window.Simulation = (function () {
         tr.progress += (dt / 4.2) * tr.speedMult;
         if (tr.progress >= 1) {
           tr.state = 'departing_throat';
-          tr.currentTrack = leg.exitThroat;
+          tr.currentTrack = tr.activeExitThroat || leg.exitThroat;
           tr.viaTrack = tr.assignedTrack;
           tr.progress = 0;
         }
@@ -310,18 +313,18 @@ window.Simulation = (function () {
         if (tr.progress >= 1) {
           const hasNextLeg = tr.legIndex < tr.legs.length - 1;
           if (hasNextLeg) {
-            // Transition to next station via inter-station single-track block BT1
-            tr.prevExitThroat = leg.exitThroat;
+            tr.prevExitThroat = tr.activeExitThroat || leg.exitThroat;
             tr.legIndex += 1;
             tr.state = 'approaching';
             tr.currentTrack = tr.legs[tr.legIndex].approachTrack;
             tr.viaTrack = null;
             tr.assignedTrack = null;
+            tr.activeExitThroat = null;
+            tr.activeNextBlock = null;
             tr.progress = 0.02;
           } else {
-            // Final leg: exit into approach/exit block
             tr.state = 'exiting_block';
-            tr.currentTrack = leg.nextBlock;
+            tr.currentTrack = tr.activeNextBlock || leg.nextBlock;
             tr.viaTrack = null;
             tr.progress = 0;
           }
@@ -363,7 +366,7 @@ window.Simulation = (function () {
     checkTrackAssignment(tr, leg) {
       const assignedObj = STATION.TRACKS[tr.assignedTrack];
       const isFreightTrack = !!(assignedObj && assignedObj.isFreight);
-      const needsFreight = leg.trackRule === 'freight' || leg.trackRule === 'freight5';
+      const needsFreight = leg.trackRule === 'freight' || leg.trackRule === 'freight5' || leg.trackRule === 'freight6';
 
       if (leg.trackRule === 'platform' && isFreightTrack) {
         tr.wrongTrack = true;
@@ -383,15 +386,29 @@ window.Simulation = (function () {
     startDeparture(tr, activeDep, wasPassingSmoothly) {
       const leg = this.getCurrentLeg(tr);
       const isLastLeg = tr.legIndex === tr.legs.length - 1;
+      const clockScale = STATION.getStage().clockScale || TIMETABLE.CLOCK_SCALE;
+      const onTimeLimit = clockScale === 1 ? 15 : 60;
+
       tr.departRouteId = activeDep.route.id;
+      tr.activeExitThroat = activeDep.route.throatTrack;
+      tr.activeNextBlock = activeDep.route.destTrack;
       this.interlocking.onTrainPassSignal(activeDep.route.id);
+
+      // Junction destination check (誤方面発車チェック)
+      if (leg.expectedNextBlock && activeDep.route.destTrack !== leg.expectedNextBlock) {
+        tr.wrongTrack = true;
+        this.stats.wrongTracks += 1;
+        this.stats.score = Math.max(0, this.stats.score - 50);
+        const expName = STATION.TRACKS[leg.expectedNextBlock].shortName;
+        const actName = STATION.TRACKS[activeDep.route.destTrack].shortName;
+        this.emitLog('error', `【誤方面発車】${tr.id}は${expName}方面ですが、${actName}方面へ出発しました（-50点）。`);
+      }
 
       const delay = Math.max(0, Math.round(this.simTime - leg.depTime));
       if (isLastLeg) {
         tr.delaySec = delay;
         this.stats.totalDelaySec += delay;
-        // Authentic Japanese railway punctuality: within 60 timetable seconds (1 min) = 定時!
-        if (delay <= 60) {
+        if (delay <= onTimeLimit) {
           this.stats.onTimeCount += 1;
           const smoothBonus = (!tr.wasHeldAtHome && !tr.wrongTrack) ? 60 : 0;
           const passBonus = wasPassingSmoothly ? 30 : 0;
@@ -399,21 +416,22 @@ window.Simulation = (function () {
           this.stats.score += gained;
           this.emitLog('ok', `【${wasPassingSmoothly ? '定時通過' : '定時発車'}】${tr.id}が${leg.stationName}を出発（+${gained}点）。`);
         } else {
-          const lateMins = Math.ceil((delay - 60) / 60);
-          const penalty = Math.min(100, lateMins * 20);
+          const unit = clockScale === 1 ? 15 : 60;
+          const lateUnits = Math.ceil((delay - onTimeLimit) / unit);
+          const penalty = Math.min(100, lateUnits * 20);
           const gained = Math.max(0, 90 - penalty);
           this.stats.score += gained;
           this.emitLog('warn', `【遅延発車】${tr.id}が${leg.stationName}を${TIMETABLE.formatWait(delay)}遅れで出発（+${gained}点）。`);
         }
       } else {
-        const gained = delay <= 60 ? 50 : 20;
+        const gained = delay <= onTimeLimit ? 50 : 20;
         this.stats.score += gained;
         this.emitLog('ok', `【駅間発車】${tr.id}が${leg.stationName}を出発し駅間単線（BT1）へ進入（+${gained}点）。`);
       }
 
       if (wasPassingSmoothly) {
         tr.state = 'departing_throat';
-        tr.currentTrack = leg.exitThroat;
+        tr.currentTrack = tr.activeExitThroat;
         tr.viaTrack = tr.assignedTrack;
         tr.progress = 0;
       } else {
