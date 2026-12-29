@@ -28,6 +28,8 @@
     btnShiftMenu: document.getElementById('btn-shift-menu'),
     btnHelp: document.getElementById('btn-help'),
     btnCancelMode: document.getElementById('btn-cancel-mode'),
+    panelSection: document.querySelector('.panel-section'),
+    cancelModeBanner: document.getElementById('cancel-mode-banner'),
     btnToggleLevers: document.getElementById('btn-toggle-levers'),
     leverDesk: document.getElementById('lever-desk'),
     lampDown: document.getElementById('lamp-approach-down'),
@@ -405,12 +407,12 @@
     const sig = STATION.SIGNALS[signalId];
     if (!sig) return;
 
-    // Cancel mode: cancel active route on this signal
+    // Cancel mode: cancel active route on this signal (keep cancel mode active until Esc or button re-click!)
     if (uiState.cancelMode) {
       const res = interlocking.cancelRouteBySignal(signalId);
       if (res.ok) {
         SOUND.routeCancel();
-        setStatusMessage('warn', '進路取消', `進路「${res.route.name}」を取り消しました。信号は停止（赤）に戻りました。`);
+        setStatusMessage('warn', '進路取消', `進路「${res.route.name}」を取り消しました（取消モード継続中：Escまたはボタン再押下で解除）。`);
         addLog(TIMETABLE.formatClock(sim.simTime), 'warn', `【進路取消】${res.route.name}を取り消しました。`);
       } else {
         SOUND.lockedError();
@@ -419,7 +421,6 @@
         setStatusMessage('error', '取消不可', res.reason);
         addLog(TIMETABLE.formatClock(sim.simTime), 'error', res.reason);
       }
-      setCancelMode(false);
       return;
     }
 
@@ -451,7 +452,8 @@
   function handleExitClick(exitId) {
     if (guardPausedHardMode()) return;
     if (uiState.cancelMode) {
-      setCancelMode(false);
+      SOUND.click();
+      setStatusMessage('warn', '取消モード', '取消モード中です。取り消したい開通済み進路の始点ボタン（赤点滅）を押すか、Escで解除してください。');
       return;
     }
 
@@ -491,12 +493,16 @@
 
   function setCancelMode(active) {
     uiState.cancelMode = !!active;
+    if (dom.panelSection) dom.panelSection.classList.toggle('cancel-mode-active', uiState.cancelMode);
+    if (dom.cancelModeBanner) dom.cancelModeBanner.hidden = !uiState.cancelMode;
     if (uiState.cancelMode) {
       uiState.selectedSignal = null;
       dom.btnCancelMode.classList.add('active');
-      setStatusMessage('warn', '取消モード', '取り消したい開通済み進路の始点ボタン（赤点滅）を押してください。');
+      dom.btnCancelMode.textContent = '✕ 取消中 (Esc解除)';
+      setStatusMessage('warn', '取消モード', '取り消したい開通済み進路の始点ボタン（赤点滅）を押してください（Escまたはボタン再押下で解除）。');
     } else {
       dom.btnCancelMode.classList.remove('active');
+      dom.btnCancelMode.textContent = '✕ 進路取消';
     }
   }
 
