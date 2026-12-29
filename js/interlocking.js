@@ -168,17 +168,16 @@ window.Interlocking = (function () {
           this.signals[sigId] = 'W';
           return;
         }
-        const hasDiverging = Object.values(route.turnouts || {}).some((pos) => pos === 'R');
         if (route.kind === 'home') {
           const depSig = STATION.getDepartureSignalFor(route.destTrack, route.dir);
           const depActive = depSig ? this.getActiveRouteForSignal(depSig.id) : null;
           const depCleared = !!(depActive && depActive.signalCleared);
-          // Straight-through with cleared departure ahead -> Green ('G'), else Caution Yellow ('Y')
-          this.signals[sigId] = (!hasDiverging && depCleared) ? 'G' : 'Y';
+          // Home signal shows Yellow ('Y') ONLY when the ahead departure signal is Red; Green ('G') once cleared
+          this.signals[sigId] = depCleared ? 'G' : 'Y';
           return;
         }
-        // Departure signal: straight -> Green ('G'), diverging turnout -> Yellow ('Y')
-        this.signals[sigId] = hasDiverging ? 'Y' : 'G';
+        // Departure signal -> Green ('G')
+        this.signals[sigId] = 'G';
       });
     }
 

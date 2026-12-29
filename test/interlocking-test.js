@@ -291,12 +291,15 @@ console.log('\n=== 4. 多現示（注意Y/進行G/入換W）＆ 接近鎖錠（�
     failures.push(`[aspect] Stage 1 3R開通後の1R連動昇格がGになりませんでした: 1R=${il.signals['1R']}, 3R=${il.signals['3R']}`);
   }
 
-  // 4b. Diverging route (1R-2T) stays Y even when departure 5R is cleared
+  // 4b. Diverging route (1R-2T) shows Y while 5R is red, then upgrades to G once 5R-DOWN is cleared
   il.reset();
   il.setRoute('1R-2T');
+  if (il.signals['1R'] !== 'Y') {
+    failures.push(`[aspect] Stage 1 分岐側場内(1R-2T・出発赤)がYになりませんでした: 1R=${il.signals['1R']}`);
+  }
   il.setRoute('5R-DOWN');
-  if (il.signals['1R'] !== 'Y' || il.signals['5R'] !== 'Y') {
-    failures.push(`[aspect] Stage 1 分岐側進路(1R-2T/5R-DOWN)がYになりませんでした: 1R=${il.signals['1R']}, 5R=${il.signals['5R']}`);
+  if (il.signals['1R'] !== 'G' || il.signals['5R'] !== 'G') {
+    failures.push(`[aspect] Stage 1 分岐側進路(1R-2T/5R-DOWN)が出発開通後にGになりませんでした: 1R=${il.signals['1R']}, 5R=${il.signals['5R']}`);
   }
 
   // 4c. Approach locking: cancelling 1R-1T while AT1 is occupied holds lock for 10s, then auto-releases
