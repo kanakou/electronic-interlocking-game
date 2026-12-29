@@ -139,6 +139,24 @@ html, body {
   letter-spacing: 0.06em;
 }
 
+.clock-mode-pill {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: #1b2830;
+  border: 1px solid #4a6370;
+  color: #93c5fd;
+  letter-spacing: 0.04em;
+}
+
+.clock-mode-pill.mode-real {
+  background: #2b1d12;
+  border-color: #d97706;
+  color: #fde68a;
+}
+
 .digital-clock {
   font-family: var(--font-mono);
   font-size: 22px;
@@ -1163,6 +1181,51 @@ html, body {
   font-size: 11px;
   color: var(--text-muted);
   line-height: 1.4;
+}
+
+.clock-mode-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.clock-mode-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  text-align: left;
+  background: #1a262b;
+  border: 2px solid #3c5059;
+  border-radius: 6px;
+  padding: 8px 11px;
+  color: var(--text-main);
+  cursor: pointer;
+  font-family: inherit;
+  transition: all 0.14s;
+}
+
+.clock-mode-btn:hover {
+  background: #23333a;
+  border-color: #6fd4cc;
+}
+
+.clock-mode-btn.active {
+  background: #1d3c3a;
+  border-color: #5eead4;
+  box-shadow: 0 0 10px rgba(94, 234, 212, 0.22);
+}
+
+.cm-title {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #f4f8fa;
+}
+
+.cm-desc {
+  font-size: 11px;
+  color: var(--text-muted);
 }
 
 .shift-grid {

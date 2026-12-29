@@ -11,6 +11,8 @@ window.STAGES = (function () {
     id: 'stage1',
     badge: 'Stage 1',
     clockScale: 15,
+    gameClockScale: 15,
+    defaultClockMode: 'game',
     name: '白樺駅（単線・基本）',
     fullTitle: '白樺駅 電子連動制御盤',
     subtitle: 'Stage 1 ｜ 単線2面2線＋貨物側線（基本編）',
@@ -172,6 +174,8 @@ window.STAGES = (function () {
     id: 'stage2',
     badge: 'Stage 2',
     clockScale: 15,
+    gameClockScale: 15,
+    defaultClockMode: 'game',
     name: '白樺〜楓川（単線2駅CTC）',
     fullTitle: '白樺〜楓川 CTC電子連動制御盤',
     subtitle: 'Stage 2 ｜ 単線2駅連繋（白樺2面2線＋貨物側線 ⇔ 楓川2面2線）',
@@ -380,6 +384,8 @@ window.STAGES = (function () {
     id: 'stage3',
     badge: 'Stage 3',
     clockScale: 15,
+    gameClockScale: 15,
+    defaultClockMode: 'game',
     name: '桜町ターミナル（複線2面4線）',
     fullTitle: '桜町ターミナル 複線電子連動制御盤',
     subtitle: 'Stage 3 ｜ 複線2面4線＋貨物側線（上級編・高密度＆緩急接続）',
@@ -554,6 +560,8 @@ window.STAGES = (function () {
     id: 'stage4',
     badge: 'Stage 4',
     clockScale: 1, // 実時間 1:1 モード！
+    gameClockScale: 15,
+    defaultClockMode: 'real',
     name: '中央ジャンクション（実時間・分岐）',
     fullTitle: '中央ジャンクション 実時間電子連動制御盤',
     subtitle: 'Stage 4 ｜ 実時間(1:1) 複線本線＋単線支線分岐・3面5線＋貨物側線（プロ編）',
@@ -801,6 +809,8 @@ window.STAGES = (function () {
     id: 'stage5',
     badge: 'Stage 5',
     clockScale: 1, // 実時間 1:1
+    gameClockScale: 15,
+    defaultClockMode: 'real',
     name: '新川操車場駅（入換・出庫・入庫）',
     fullTitle: '新川操車場駅 入換対応電子連動制御盤',
     subtitle: 'Stage 5 ｜ 実時間(1:1) 複線2面4線＋引上線＋車両留置線＋貨物仕訳線（入換マスター編）',
@@ -1051,7 +1061,9 @@ window.STAGES = (function () {
   const STAGE6 = {
     id: 'stage6',
     badge: 'Stage 6',
-    clockScale: 10, // ゆったり10倍時計
+    clockScale: 10, // ゲーム時間時は10倍時計、デフォルトは実時間(等倍1:1)
+    gameClockScale: 10,
+    defaultClockMode: 'real',
     name: 'あおば渓谷線（3駅・入換・ゆったり）',
     fullTitle: 'あおば渓谷線 3駅連繋CTC電子連動盤',
     subtitle: 'Stage 6 ｜ ローカル単線3駅（桜町＋車庫 ⇔ 白樺＋貨物 ⇔ 楓川＋留置）ゆったり運転',

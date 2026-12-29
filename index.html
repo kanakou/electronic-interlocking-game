@@ -20,6 +20,7 @@
 
       <div class="clock-cluster">
         <div class="shift-badge" id="shift-badge">昼勤務</div>
+        <div class="clock-mode-pill" id="clock-mode-pill">ゲーム時間</div>
         <div class="digital-clock" id="sim-clock">12:00:00</div>
       </div>
 
@@ -197,7 +198,19 @@
       <div class="stage-section-label">① ステージ選択</div>
       <div class="stage-grid" id="stage-grid"></div>
 
-      <div class="stage-section-label">② 勤務ダイヤ選択（クリックで開始）</div>
+      <div class="stage-section-label">② 時計モード選択（Stage 1〜3はゲーム時間／Stage 4〜6は等倍がデフォルト）</div>
+      <div class="clock-mode-grid" id="clock-mode-grid">
+        <button type="button" class="clock-mode-btn" data-clock-mode="real">
+          <span class="cm-title">⏱ 実時間（等倍 1:1）</span>
+          <span class="cm-desc">1秒＝1秒で進行・秒単位ダイヤ（HH:MM:SS）</span>
+        </button>
+        <button type="button" class="clock-mode-btn" data-clock-mode="game">
+          <span class="cm-title">⏩ ゲーム時間（1時間圧縮）</span>
+          <span class="cm-desc">1時間分のダイヤを約3〜4分で進行（HH:MM）</span>
+        </button>
+      </div>
+
+      <div class="stage-section-label">③ 勤務ダイヤ選択（クリックで開始）</div>
       <div class="shift-grid">
         <button class="shift-option" data-shift="noon">
           <div class="shift-opt-head">

@@ -8,15 +8,17 @@ window.Simulation = (function () {
       this.reset('noon');
     }
 
-    reset(shiftId, stageId) {
+    reset(shiftId, stageId, clockMode) {
       const targetStage = stageId || STATION.id || 'stage1';
       STATION.setStage(targetStage);
       this.stageId = STATION.id;
-      const shift = TIMETABLE.getShift(this.stageId, shiftId);
-      this.shiftId = shift.id;
-      this.shiftName = shift.name;
-      const schedule = shift.build();
-      this.startSec = shift.startSec;
+      const built = TIMETABLE.buildScheduleForMode(this.stageId, shiftId, clockMode);
+      this.shiftId = built.shift.id;
+      this.shiftName = built.shift.name;
+      this.clockMode = built.clockMode;
+      this.clockScale = built.clockScale;
+      const schedule = built.trains;
+      this.startSec = built.startSec;
       this.simTime = this.startSec;
       this.paused = false;
       this.speed = 1;
@@ -99,7 +101,7 @@ window.Simulation = (function () {
     step(dtReal) {
       if (this.paused || this.finished) return;
       const dtPlay = dtReal * this.speed;
-      const clockScale = STATION.getStage().clockScale || TIMETABLE.CLOCK_SCALE;
+      const clockScale = this.clockScale || TIMETABLE.CLOCK_SCALE;
       const dtClock = dtPlay * clockScale;
       this.simTime += dtClock;
 
@@ -324,7 +326,7 @@ window.Simulation = (function () {
       }
 
       if (tr.state === 'stopped') {
-        const clockScale = STATION.getStage().clockScale || TIMETABLE.CLOCK_SCALE;
+        const clockScale = this.clockScale || TIMETABLE.CLOCK_SCALE;
         tr.dwellElapsed += dtClock;
         const earlyMargin = clockScale === 1 ? 1 : 15;
         if (tr.dwellElapsed >= leg.minDwell && this.simTime >= leg.depTime - earlyMargin) {
@@ -460,7 +462,7 @@ window.Simulation = (function () {
     startDeparture(tr, activeDep, wasPassingSmoothly) {
       const leg = this.getCurrentLeg(tr);
       const isLastLeg = tr.legIndex === tr.legs.length - 1;
-      const clockScale = STATION.getStage().clockScale || TIMETABLE.CLOCK_SCALE;
+      const clockScale = this.clockScale || TIMETABLE.CLOCK_SCALE;
       const onTimeLimit = clockScale === 1 ? 15 : 60;
 
       tr.departRouteId = activeDep.route.id;

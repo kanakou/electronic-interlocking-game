@@ -946,10 +946,87 @@ window.TIMETABLE = (function () {
     return catalog[shiftId] || catalog.noon;
   }
 
+  // Dynamically scale any stage's generated timetable between 'real' (1:1) and 'game' (compressed 1-hour)
+  function buildScheduleForMode(stageId, shiftId, clockMode) {
+    const stage = STAGES[stageId] || STAGES.stage1;
+    const shift = getShift(stageId, shiftId);
+    const rawTrains = shift.build();
+    const startSec = shift.startSec;
+    const baseScale = stage.clockScale || CLOCK_SCALE;
+    const mode = clockMode || stage.defaultClockMode || 'game';
+    const targetScale = mode === 'real' ? 1 : (stage.gameClockScale || CLOCK_SCALE);
+    const ratio = targetScale / baseScale;
+    const fmt = (sec) => (targetScale === 1 ? formatClock(sec) : formatHHMM(sec));
+
+    const scaleTime = (t) => startSec + Math.round((t - startSec) * ratio);
+    const scaleDur = (d) => Math.round(d * ratio);
+
+    const trains = rawTrains.map((tr) => {
+      const legs = tr.legs.map((lg) => ({
+        ...lg,
+        arrTime: scaleTime(lg.arrTime),
+        depTime: scaleTime(lg.depTime),
+        dwell: scaleDur(lg.dwell),
+        minDwell: scaleDur(lg.minDwell)
+      }));
+
+      const firstLeg = legs[0];
+      const lastLeg = legs[legs.length - 1];
+      let col4Text;
+      let col5Text;
+
+      if (stageId === 'stage2') {
+        const isDown = tr.dir === 'R';
+        const shiraLeg = isDown ? legs[0] : legs[1];
+        const kaedeLeg = isDown ? legs[1] : legs[0];
+        col4Text = shiraLeg.isPass ? `通過 ${fmt(shiraLeg.depTime)}` : fmt(shiraLeg.depTime);
+        col5Text = kaedeLeg.isPass ? `通過 ${fmt(kaedeLeg.depTime)}` : fmt(kaedeLeg.depTime);
+      } else if (stageId === 'stage5') {
+        if (firstLeg.startParked) {
+          col4Text = `出庫 ${fmt(firstLeg.depTime)}`;
+          col5Text = `始発 ${fmt(lastLeg.depTime)}`;
+        } else if (lastLeg.terminateInTrack) {
+          col4Text = fmt(firstLeg.arrTime);
+          col5Text = `入換 ${fmt(firstLeg.depTime)}`;
+        } else {
+          col4Text = firstLeg.isPass ? '通過' : fmt(firstLeg.arrTime);
+          col5Text = fmt(firstLeg.depTime);
+        }
+      } else if (stageId === 'stage6') {
+        const firstMain = firstLeg.startParked ? legs[1] : firstLeg;
+        const endDepot = lastLeg.nextBlock === 'ST1' || lastLeg.nextBlock === 'KT3';
+        col4Text = firstLeg.startParked
+          ? `出庫 ${fmt(firstLeg.depTime)}`
+          : (firstMain.isPass ? `通過 ${fmt(firstMain.depTime)}` : fmt(firstMain.depTime));
+        col5Text = endDepot ? `入庫 ${fmt(lastLeg.depTime)}` : fmt(lastLeg.depTime);
+      } else {
+        col4Text = firstLeg.isPass ? '通過' : fmt(firstLeg.arrTime);
+        col5Text = fmt(firstLeg.depTime);
+      }
+
+      return {
+        ...tr,
+        spawnTime: scaleTime(tr.spawnTime),
+        col4Text,
+        col5Text,
+        legs
+      };
+    });
+
+    return {
+      shift,
+      startSec,
+      clockMode: mode,
+      clockScale: targetScale,
+      trains
+    };
+  }
+
   return {
     CLOCK_SCALE,
     STAGE_SHIFTS,
     getShift,
+    buildScheduleForMode,
     formatClock,
     formatHHMM,
     formatWait

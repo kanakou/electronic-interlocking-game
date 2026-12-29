@@ -15,6 +15,7 @@
     brandSub: document.getElementById('brand-sub'),
     clock: document.getElementById('sim-clock'),
     shiftBadge: document.getElementById('shift-badge'),
+    clockModePill: document.getElementById('clock-mode-pill'),
     hudScore: document.getElementById('hud-score'),
     hudProgress: document.getElementById('hud-progress'),
     sysLed: document.getElementById('sys-led'),
@@ -44,6 +45,7 @@
     signalKnobsRow: document.getElementById('signal-knobs-row'),
     turnoutKnobsRow: document.getElementById('turnout-knobs-row'),
     stageGrid: document.getElementById('stage-grid'),
+    clockModeBtns: Array.from(document.querySelectorAll('.clock-mode-btn')),
 
     // Modals
     modalShift: document.getElementById('modal-shift'),
@@ -513,7 +515,7 @@
       case 'exiting_block':
         return { text: tr.legIndex < tr.legs.length - 1 ? '駅間へ発車中' : '区間進出中', cls: 'st-departing' };
       case 'completed': {
-        const limit = (STATION.getStage().clockScale || 15) === 1 ? 15 : 60;
+        const limit = (sim.clockScale || 15) === 1 ? 15 : 60;
         return { text: tr.delaySec > limit ? `完了 (+${TIMETABLE.formatWait(tr.delaySec)})` : '定時完了', cls: 'st-done' };
       }
       default:
@@ -555,6 +557,13 @@
     const stage = STATION.getStage();
     dom.clock.textContent = TIMETABLE.formatClock(sim.simTime);
     dom.shiftBadge.textContent = `${stage.badge}・${sim.shiftName}`;
+    if (sim.clockMode === 'real') {
+      dom.clockModePill.textContent = '等倍 1:1';
+      dom.clockModePill.className = 'clock-mode-pill mode-real';
+    } else {
+      dom.clockModePill.textContent = `${sim.clockScale}倍時計`;
+      dom.clockModePill.className = 'clock-mode-pill';
+    }
     dom.hudScore.textContent = String(sim.stats.score);
     dom.hudProgress.textContent = `${sim.stats.completedCount}/${sim.trains.length}`;
 
@@ -565,8 +574,15 @@
     dom.sysLed.className = 'status-led ' + (sim.paused ? 'led-amber' : 'led-green');
   }
 
-  // ===== Stage & Shift Selection =====
+  // ===== Stage, Clock Mode & Shift Selection =====
   let modalSelectedStageId = 'stage1';
+  let modalSelectedClockMode = 'game';
+
+  function updateClockModeButtons() {
+    dom.clockModeBtns.forEach((b) => {
+      b.classList.toggle('active', b.dataset.clockMode === modalSelectedClockMode);
+    });
+  }
 
   function buildStageSelector() {
     dom.stageGrid.innerHTML = '';
@@ -587,12 +603,15 @@
       btn.addEventListener('click', () => {
         SOUND.click();
         modalSelectedStageId = sid;
+        modalSelectedClockMode = st.defaultClockMode || 'game';
+        updateClockModeButtons();
         dom.stageGrid.querySelectorAll('.stage-card').forEach((c) => {
           c.classList.toggle('active', c.dataset.stage === sid);
         });
       });
       dom.stageGrid.appendChild(btn);
     });
+    updateClockModeButtons();
   }
 
   function applyStageChrome() {
@@ -607,10 +626,13 @@
     dom.thCol5.textContent = stage.timetableHeaders.col5;
   }
 
-  function startShift(shiftId, stageId) {
+  function startShift(shiftId, stageId, clockMode) {
     const targetStage = stageId || sim.stageId || 'stage1';
-    sim.reset(shiftId, targetStage);
+    const stageDef = STAGES[targetStage] || STAGES.stage1;
+    const targetMode = clockMode || stageDef.defaultClockMode || 'game';
+    sim.reset(shiftId, targetStage, targetMode);
     modalSelectedStageId = sim.stageId;
+    modalSelectedClockMode = sim.clockMode;
     uiState.selectedSignal = null;
     uiState.hoverSignal = null;
     setCancelMode(false);
@@ -623,8 +645,9 @@
     dom.modalResult.hidden = true;
     updatePauseButton();
     const stage = STATION.getStage();
-    setStatusMessage('info', '勤務開始', `${stage.badge}「${stage.name}」${sim.shiftName}を開始しました。始点→終点ボタンで進路を構成してください。`);
-    addLog(TIMETABLE.formatClock(sim.simTime), 'info', `【勤務開始】${stage.badge} ${stage.name} ／ ${sim.shiftName}（全${sim.trains.length}本）`);
+    const modeLabel = sim.clockMode === 'real' ? '実時間(等倍1:1)' : `ゲーム時間(${sim.clockScale}倍時計)`;
+    setStatusMessage('info', '勤務開始', `${stage.badge}「${stage.name}」${sim.shiftName}［${modeLabel}］を開始しました。`);
+    addLog(TIMETABLE.formatClock(sim.simTime), 'info', `【勤務開始】${stage.badge} ${stage.name} ／ ${sim.shiftName} ／ ${modeLabel}（全${sim.trains.length}本）`);
     renderTimetable(true);
     updateHUD();
   }
@@ -692,7 +715,15 @@
 
   dom.btnRestart.addEventListener('click', () => {
     SOUND.click();
-    startShift(sim.shiftId, sim.stageId);
+    startShift(sim.shiftId, sim.stageId, sim.clockMode);
+  });
+
+  dom.clockModeBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      SOUND.click();
+      modalSelectedClockMode = btn.dataset.clockMode;
+      updateClockModeButtons();
+    });
   });
 
   dom.btnCancelMode.addEventListener('click', () => {
@@ -714,6 +745,7 @@
   dom.btnShiftMenu.addEventListener('click', () => {
     SOUND.click();
     modalSelectedStageId = sim.stageId;
+    modalSelectedClockMode = sim.clockMode;
     buildStageSelector();
     dom.modalShift.hidden = false;
   });
@@ -725,19 +757,20 @@
   dom.shiftOptions.forEach((btn) => {
     btn.addEventListener('click', () => {
       SOUND.click();
-      startShift(btn.dataset.shift, modalSelectedStageId);
+      startShift(btn.dataset.shift, modalSelectedStageId, modalSelectedClockMode);
     });
   });
 
   dom.btnRetryShift.addEventListener('click', () => {
     SOUND.click();
-    startShift(sim.shiftId, sim.stageId);
+    startShift(sim.shiftId, sim.stageId, sim.clockMode);
   });
 
   dom.btnChooseOther.addEventListener('click', () => {
     SOUND.click();
     dom.modalResult.hidden = true;
     modalSelectedStageId = sim.stageId;
+    modalSelectedClockMode = sim.clockMode;
     buildStageSelector();
     dom.modalShift.hidden = false;
   });
