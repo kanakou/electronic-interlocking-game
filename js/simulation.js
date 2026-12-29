@@ -615,8 +615,13 @@ window.Simulation = (function () {
           const smoothBonus = (!tr.wasHeldAtHome && !tr.wrongTrack) ? 60 : 0;
           const passBonus = wasPassingSmoothly ? 30 : 0;
           const gained = 120 + smoothBonus + passBonus;
-          const key = wasPassingSmoothly ? 'ontime_pass' : 'ontime_dep';
-          const label = wasPassingSmoothly ? `${tr.type}通過` : '定時発車';
+          const penaltyReason = tr.wasHeldAtHome ? '途中停止あり' : '番線・方面誤りあり';
+          const key = wasPassingSmoothly
+            ? (smoothBonus > 0 ? 'ontime_pass_smooth' : (tr.wasHeldAtHome ? 'ontime_pass_held' : 'ontime_pass_wrong'))
+            : (smoothBonus > 0 ? 'ontime_dep_smooth' : (tr.wasHeldAtHome ? 'ontime_dep_held' : 'ontime_dep_wrong'));
+          const label = wasPassingSmoothly
+            ? (smoothBonus > 0 ? `${tr.type}無停車通過` : `${tr.type}通過（${penaltyReason}）`)
+            : (smoothBonus > 0 ? '定時発車（無停止）' : `定時発車（${penaltyReason}）`);
           this.recordScore(key, label, gained);
           this.emitLog('ok', `【${wasPassingSmoothly ? '定時通過' : '定時発車'}】${tr.id}が${leg.stationName}を出発（+${gained}点）。`);
         } else {

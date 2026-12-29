@@ -416,7 +416,7 @@ window.TIMETABLE = (function () {
   // clockScale = 10 (1 real sec = 10 timetable sec -> super cozy pace!)
   // options: startFromDepot ('ST1' | 'KT3'), endInDepot ('ST1' | 'KT3'), freightWaitAtShirakaba, isPassAll
   function makeStage6Train(startSec, cfg) {
-    const spd = (cfg.type === '特急' ? 1.2 : cfg.type === '貨物' ? 0.78 : 0.85);
+    const spd = (cfg.type === '特急' ? 1.2 : cfg.type === '高速貨物' ? 1.1 : cfg.type === '貨物' ? 0.78 : 0.85);
     const isDown = cfg.dir === 'R';
     const spawnTime = startSec + min(cfg.spawnMin);
     const isPassAll = !!cfg.isPassAll;
@@ -1087,10 +1087,14 @@ window.TIMETABLE = (function () {
         build() {
           const s = this.startSec;
           return [
-            makeStage6Train(s, { id: '3051レ', type: '貨物', typeClass: 'freight', dir: 'R', spawnMin: 1, startFromDepot: 'ST1', endInDepot: 'KT3', d0: 2, d1: 10, d2: 2 }),
-            makeStage6Train(s, { id: '50レ', type: '高速貨物', typeClass: 'freight', dir: 'R', spawnMin: 10, isPassAll: true }),
-            makeStage6Train(s, { id: '3052レ', type: '貨物', typeClass: 'freight', dir: 'L', spawnMin: 16, endInDepot: 'ST1', d0: 2, d1: 4, d2: 2 }),
-            makeStage6Train(s, { id: '51レ', type: '高速貨物', typeClass: 'freight', dir: 'L', spawnMin: 28, isPassAll: true })
+            // 3051レ: 桜町車庫出庫 → 白樺貨物側線で14分待避（50レの通過を待ってから楓川へ、KT3入庫）
+            makeStage6Train(s, { id: '3051レ', type: '貨物', typeClass: 'freight', dir: 'R', spawnMin: 1, startFromDepot: 'ST1', endInDepot: 'KT3', d0: 2, d1: 14, d2: 2 }),
+            // 50レ: 下り高速貨物（3051レが白樺側線へ入った後に3駅完全無停車通過！）
+            makeStage6Train(s, { id: '50レ', type: '高速貨物', typeClass: 'freight', dir: 'R', spawnMin: 13, isPassAll: true }),
+            // 3052レ: 上り貨物（50レ通過後に楓川発・3051レと交換 → 白樺貨物側線で11分待避 → 桜町車庫ST1入庫）
+            makeStage6Train(s, { id: '3052レ', type: '貨物', typeClass: 'freight', dir: 'L', spawnMin: 28, endInDepot: 'ST1', d0: 2, d1: 11, d2: 2 }),
+            // 51レ: 上り高速貨物（3052レが白樺側線へ入った後に3駅完全無停車通過！）
+            makeStage6Train(s, { id: '51レ', type: '高速貨物', typeClass: 'freight', dir: 'L', spawnMin: 40, isPassAll: true })
           ];
         }
       },
