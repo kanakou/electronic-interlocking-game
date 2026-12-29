@@ -1,0 +1,241 @@
+// 2-Station CTC Electronic Interlocking Logic Engine (電子連動論理部)
+// Supports 白樺駅 + 駅間単線閉そく(BT1) + 楓川駅
+
+window.Interlocking = (function () {
+  class InterlockingEngine {
+    constructor() {
+      this.reset();
+    }
+
+    reset() {
+      this.turnouts = {};
+      Object.keys(STATION.TURNOUTS).forEach((id) => {
+        this.turnouts[id] = 'N';
+      });
+
+      this.occupancy = {};
+      Object.keys(STATION.TRACKS).forEach((tid) => {
+        this.occupancy[tid] = [];
+      });
+
+      this.activeRoutes = {};
+      this.signals = {};
+      Object.keys(STATION.SIGNALS).forEach((id) => {
+        this.signals[id] = 'R';
+      });
+    }
+
+    isTrackOccupied(trackId) {
+      return !!(this.occupancy[trackId] && this.occupancy[trackId].length > 0);
+    }
+
+    setOccupancy(occupancyMap) {
+      Object.keys(this.occupancy).forEach((tid) => {
+        this.occupancy[tid] = occupancyMap[tid] ? [...occupancyMap[tid]] : [];
+      });
+    }
+
+    getActiveRouteForSignal(signalId) {
+      return Object.values(this.activeRoutes).find((ar) => ar.route.signal === signalId) || null;
+    }
+
+    // Current direction locked on BT1 ('R' | 'L' | null)
+    getBlockDirection(trains) {
+      for (const ar of Object.values(this.activeRoutes)) {
+        if (ar.route.destTrack === 'BT1') return ar.route.dir;
+      }
+      if (trains && this.isTrackOccupied('BT1')) {
+        const tr = trains.find((t) => this.occupancy.BT1.includes(t.id));
+        if (tr) return tr.dir;
+      }
+      return null;
+    }
+
+    checkRoute(routeId) {
+      const route = STATION.ROUTES[routeId];
+      if (!route) return { ok: false, reason: '指定された進路が存在しません。' };
+
+      // 1. Same signal already active
+      const existingSameSig = this.getActiveRouteForSignal(route.signal);
+      if (existingSameSig) {
+        return {
+          ok: false,
+          reason: `【進路重複】${route.signal}は既に「${existingSameSig.route.name}」で開通中です。変更する場合は進路取消を行ってください。`,
+          conflictRoute: existingSameSig.route.id
+        };
+      }
+
+      // 2. Check conflicting active routes
+      for (const active of Object.values(this.activeRoutes)) {
+        const other = active.route;
+
+        // Shared throat track (11T / 12T / 21T / 22T)
+        if (other.throatTrack === route.throatTrack) {
+          const throatName = STATION.TRACKS[route.throatTrack].name;
+          return {
+            ok: false,
+            reason: `【競合進路鎖錠】${throatName}が他の開通進路（${other.name}）により鎖錠中のため、${route.name}は構成できません。`,
+            conflictTrack: route.throatTrack,
+            conflictRoute: other.id
+          };
+        }
+
+        // Opposing home routes into the same station track (1T/2T/3T/K1T/K2T)
+        if (route.kind === 'home' && other.kind === 'home' && route.destTrack === other.destTrack) {
+          const destName = STATION.TRACKS[route.destTrack].name;
+          return {
+            ok: false,
+            reason: `【対向進路鎖錠】${destName}へは既に対向の場内進路（${other.name}）が開通中のため構成できません。`,
+            conflictTrack: route.destTrack,
+            conflictRoute: other.id
+          };
+        }
+
+        // Opposing departures into the same single-track block (BT1)
+        if (route.kind === 'departure' && other.kind === 'departure' && route.destTrack === other.destTrack) {
+          return {
+            ok: false,
+            reason: `【駅間単線閉そく鎖錠】${STATION.TRACKS[route.destTrack].name}は既に「${other.name}」により閉そく確保中のため、${route.name}は構成できません。`,
+            conflictTrack: route.destTrack,
+            conflictRoute: other.id
+          };
+        }
+
+        // Departure vs opposing-direction home on the same single-track block (AT1 / BT1 / AT2)
+        // Note: Same-direction departure into BT1 + home from BT1 IS allowed for smooth through-routing!
+        if (route.kind === 'departure' && other.kind === 'home' && route.destTrack === other.fromTrack && route.dir !== other.dir) {
+          return {
+            ok: false,
+            reason: `【単線閉そく鎖錠】対向の場内進路（${other.name}）が開通中のため、${route.name}は構成できません。`,
+            conflictTrack: route.destTrack,
+            conflictRoute: other.id
+          };
+        }
+        if (route.kind === 'home' && other.kind === 'departure' && route.fromTrack === other.destTrack && route.dir !== other.dir) {
+          return {
+            ok: false,
+            reason: `【単線閉そく鎖錠】対向の出発進路（${other.name}）が開通中のため、${route.name}は構成できません。`,
+            conflictTrack: route.fromTrack,
+            conflictRoute: other.id
+          };
+        }
+      }
+
+      // 3. Check track occupancy on lockedTracks
+      for (const tid of route.lockedTracks) {
+        if (this.isTrackOccupied(tid)) {
+          const tName = STATION.TRACKS[tid].name;
+          if (tid === 'AT1' || tid === 'AT2' || tid === 'BT1') {
+            return {
+              ok: false,
+              reason: `【単線閉そく鎖錠】${tName}に列車が在線中のため、${route.name}の出発進路は構成できません。`,
+              conflictTrack: tid
+            };
+          }
+          if (STATION.TRACKS[tid].isThroat) {
+            return {
+              ok: false,
+              reason: `【転てつ器在線鎖錠】${tName}に列車が在線中のため、転てつ器を転換できず${route.name}は構成できません。`,
+              conflictTrack: tid
+            };
+          }
+          return {
+            ok: false,
+            reason: `【軌道在線鎖錠】${tName}に列車が在線中のため、${route.name}は構成できません。`,
+            conflictTrack: tid
+          };
+        }
+      }
+
+      return { ok: true };
+    }
+
+    setRoute(routeId) {
+      const check = this.checkRoute(routeId);
+      if (!check.ok) return check;
+
+      const route = STATION.ROUTES[routeId];
+      Object.entries(route.turnouts).forEach(([toId, pos]) => {
+        this.turnouts[toId] = pos;
+      });
+
+      this.activeRoutes[routeId] = {
+        route,
+        signalCleared: true,
+        trainEnteredThroat: false
+      };
+      this.signals[route.signal] = 'G';
+
+      return { ok: true, route };
+    }
+
+    cancelRouteBySignal(signalId) {
+      const active = this.getActiveRouteForSignal(signalId);
+      if (!active) {
+        return { ok: false, reason: `${signalId}には現在開通中の進路がありません。` };
+      }
+      if (this.isTrackOccupied(active.route.throatTrack) || active.trainEnteredThroat) {
+        return {
+          ok: false,
+          reason: `【接近・在線鎖錠】列車が既に${STATION.TRACKS[active.route.throatTrack].name}へ進入中のため、${active.route.name}は取り消せません。`,
+          conflictTrack: active.route.throatTrack
+        };
+      }
+      delete this.activeRoutes[active.route.id];
+      this.signals[signalId] = 'R';
+      return { ok: true, route: active.route };
+    }
+
+    onTrainPassSignal(routeId) {
+      const active = this.activeRoutes[routeId];
+      if (!active) return;
+      active.signalCleared = false;
+      active.trainEnteredThroat = true;
+      this.signals[active.route.signal] = 'R';
+    }
+
+    releaseRoute(routeId) {
+      const active = this.activeRoutes[routeId];
+      if (!active) return null;
+      delete this.activeRoutes[active.route.id];
+      this.signals[active.route.signal] = 'R';
+      return active.route;
+    }
+
+    toggleTurnoutManual(turnoutId) {
+      const to = STATION.TURNOUTS[turnoutId];
+      if (!to) return { ok: false, reason: '指定された転てつ器が存在しません。' };
+
+      if (this.isTrackOccupied(to.track)) {
+        const tName = STATION.TRACKS[to.track].name;
+        return {
+          ok: false,
+          reason: `【転てつ器在線鎖錠】${tName}に列車が在線中のため、${to.name}は単独転換できません。`,
+          conflictTrack: to.track
+        };
+      }
+
+      for (const active of Object.values(this.activeRoutes)) {
+        if (active.route.throatTrack === to.track) {
+          return {
+            ok: false,
+            reason: `【転てつ器進路鎖錠】開通中の進路（${active.route.name}）により鎖錠中のため、${to.name}は単独転換できません。`,
+            conflictTrack: to.track
+          };
+        }
+      }
+
+      const nextPos = this.turnouts[turnoutId] === 'N' ? 'R' : 'N';
+      this.turnouts[turnoutId] = nextPos;
+      return { ok: true, turnout: to, pos: nextPos };
+    }
+
+    isApproachLockedForDeparture(approachTrackId) {
+      return Object.values(this.activeRoutes).some(
+        (ar) => ar.route.kind === 'departure' && ar.route.destTrack === approachTrackId
+      );
+    }
+  }
+
+  return InterlockingEngine;
+})();

@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CTC電子連動盤シミュレーター — 白樺〜楓川 単線2駅制御卓</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Control Bar -->
+    <header class="top-bar">
+      <div class="station-brand">
+        <span class="status-led led-green" id="sys-led" title="電子連動装置 正常稼働中"></span>
+        <div class="brand-text">
+          <h1 id="brand-title">白樺駅 電子連動制御盤</h1>
+          <span class="brand-sub" id="brand-sub">Stage 1 ｜ 単線2面2線＋貨物側線（基本編）</span>
+        </div>
+      </div>
+
+      <div class="clock-cluster">
+        <div class="shift-badge" id="shift-badge">昼勤務</div>
+        <div class="digital-clock" id="sim-clock">12:00:00</div>
+      </div>
+
+      <div class="controls-cluster">
+        <div class="btn-group" role="group" aria-label="シミュレーション速度">
+          <button class="ctrl-btn" id="btn-pause" title="一時停止 / 再開 (Space)">⏸ 一時停止</button>
+          <button class="ctrl-btn speed-btn active" data-speed="1">1x</button>
+          <button class="ctrl-btn speed-btn" data-speed="2">2x</button>
+          <button class="ctrl-btn speed-btn" data-speed="4">4x</button>
+        </div>
+
+        <div class="score-cluster">
+          <div class="score-item">
+            <span class="score-label">得点</span>
+            <span class="score-value" id="hud-score">1000</span>
+          </div>
+          <div class="score-item">
+            <span class="score-label">取扱</span>
+            <span class="score-value" id="hud-progress">0/0</span>
+          </div>
+        </div>
+
+        <div class="btn-group">
+          <button class="ctrl-btn" id="btn-sound" title="効果音 ON/OFF">🔊 音</button>
+          <button class="ctrl-btn" id="btn-shift-menu" title="ステージ・勤務ダイヤ選択">📋 ステージ・勤務</button>
+          <button class="ctrl-btn" id="btn-help" title="取扱マニュアル">❓ 遊び方</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Electronic Interlocking Panel (電子連動表示盤) -->
+    <main class="panel-section">
+      <!-- Interlocking Status & Alarm Banner -->
+      <div class="panel-header-strip">
+        <div class="approach-indicators">
+          <div class="ind-lamp" id="lamp-approach-down">
+            <span class="lamp-dot"></span>
+            <span id="lamp-down-text">下り接近 (桜町方)</span>
+          </div>
+          <div class="ind-lamp" id="lamp-approach-up">
+            <span class="lamp-dot"></span>
+            <span id="lamp-up-text">上り接近 (楓川方)</span>
+          </div>
+        </div>
+
+        <div class="interlock-message" id="interlock-msg" data-level="info">
+          <span class="msg-tag" id="interlock-msg-tag">待機</span>
+          <span class="msg-text" id="interlock-msg-text">始点ボタン（信号名）を押し、点滅する終点ボタンを押して進路を構成してください。</span>
+        </div>
+
+        <div class="panel-actions">
+          <button class="ctrl-btn" id="btn-toggle-levers" title="下部の連動てこ操作盤を表示 / 非表示にします">🎛 てこ盤</button>
+          <button class="ctrl-btn btn-cancel-mode" id="btn-cancel-mode" title="開通済みの進路を取り消します">✕ 進路取消</button>
+        </div>
+      </div>
+
+      <!-- SVG Track & Signal Interlocking Diagram -->
+      <div class="board-container" id="board-container">
+        <svg id="interlocking-svg" viewBox="0 0 1440 430" preserveAspectRatio="xMidYMid meet" aria-label="白樺〜楓川 CTC電子連動盤">
+          <defs>
+            <filter id="glow-white" filterUnits="userSpaceOnUse" x="0" y="0" width="1440" height="430">
+              <feGaussianBlur stdDeviation="3" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+            <filter id="glow-red" filterUnits="userSpaceOnUse" x="0" y="0" width="1440" height="430">
+              <feGaussianBlur stdDeviation="3.5" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+            <filter id="glow-green" filterUnits="userSpaceOnUse" x="0" y="0" width="1440" height="430">
+              <feGaussianBlur stdDeviation="3.5" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+            <filter id="glow-amber" filterUnits="userSpaceOnUse" x="0" y="0" width="1440" height="430">
+              <feGaussianBlur stdDeviation="3" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+          </defs>
+          <!-- Layers populated by renderer.js -->
+          <g id="layer-bg"></g>
+          <g id="layer-platforms"></g>
+          <g id="layer-tracks-base"></g>
+          <g id="layer-route-preview"></g>
+          <g id="layer-tracks-locked"></g>
+          <g id="layer-tracks-occupied"></g>
+          <g id="layer-turnouts"></g>
+          <g id="layer-signals"></g>
+          <g id="layer-trains"></g>
+          <g id="layer-buttons"></g>
+        </svg>
+      </div>
+
+      <!-- Physical Interlocking Lever/Knob Desk (デフォルト非表示・上部ボタンで表示切替可能) -->
+      <div class="lever-desk" id="lever-desk" aria-label="連動てこ操作盤" hidden>
+        <div class="lever-group lever-group-signals">
+          <div class="lever-group-plate">信号てこ（赤つまみ：左L／定位N／右R をクリックして回転・開通中Nで復位取消）</div>
+          <div class="lever-row" id="signal-knobs-row"></div>
+        </div>
+        <div class="lever-divider"></div>
+        <div class="lever-group lever-group-turnouts">
+          <div class="lever-group-plate">転てつ器単独てこ（黒つまみ：N定位 / R反位）</div>
+          <div class="lever-row" id="turnout-knobs-row"></div>
+        </div>
+      </div>
+
+      <!-- Legend Strip -->
+      <div class="legend-strip">
+        <div class="legend-item"><span class="swatch swatch-idle"></span>無表示（開通なし）</div>
+        <div class="legend-item"><span class="swatch swatch-locked"></span>白線（進路開通・鎖錠中）</div>
+        <div class="legend-item"><span class="swatch swatch-occupied"></span>赤線（軌道在線）</div>
+        <div class="legend-item"><span class="dot-swatch dot-green"></span>進行（青）</div>
+        <div class="legend-item"><span class="dot-swatch dot-red"></span>停止（赤）</div>
+        <div class="legend-item"><span class="btn-swatch btn-swatch-ent">1R▶</span>始点ボタン（信号名と連動）</div>
+        <div class="legend-item"><span class="btn-swatch btn-swatch-ext">1番着</span>終点ボタン（始点選択で点滅）</div>
+        <div class="legend-hint">Esc: 選択解除 ／ Space: 一時停止</div>
+      </div>
+    </main>
+
+    <!-- Bottom Split: Timetable + Interlocking Log -->
+    <section class="bottom-dock">
+      <div class="dock-card timetable-card">
+        <div class="dock-header">
+          <h2 id="timetable-title">運転ダイヤ（白樺駅 発着予定）</h2>
+          <span class="dock-meta" id="timetable-meta">下り: 桜町→白樺→楓川 ／ 上り: 楓川→白樺→桜町</span>
+        </div>
+        <div class="table-wrap">
+          <table class="timetable-table">
+            <thead>
+              <tr>
+                <th>列番</th>
+                <th>種別</th>
+                <th>方向</th>
+                <th id="th-col4">到着</th>
+                <th id="th-col5">発車</th>
+                <th>指定線</th>
+                <th>状態</th>
+              </tr>
+            </thead>
+            <tbody id="timetable-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="dock-card log-card">
+        <div class="dock-header">
+          <h2>連動記録・警報ログ</h2>
+          <button class="mini-btn" id="btn-clear-log">クリア</button>
+        </div>
+        <div class="log-list" id="log-list"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Stage & Shift Selection Modal -->
+  <div class="modal-backdrop" id="modal-shift" hidden>
+    <div class="modal-card modal-stage-card">
+      <div class="modal-header">
+        <h2>ステージ・勤務ダイヤ選択</h2>
+        <button class="modal-close" id="close-shift-modal" aria-label="閉じる">✕</button>
+      </div>
+      <p class="modal-desc">① ステージ（駅配線）を選び、② 勤務ダイヤをクリックして運転取扱を開始してください。</p>
+
+      <div class="stage-section-label">① ステージ選択</div>
+      <div class="stage-grid" id="stage-grid"></div>
+
+      <div class="stage-section-label">② 勤務ダイヤ選択（クリックで開始）</div>
+      <div class="shift-grid">
+        <button class="shift-option" data-shift="noon">
+          <div class="shift-opt-head">
+            <span class="shift-opt-title">☀️ 昼勤務（標準）</span>
+            <span class="diff-tag diff-normal">標準</span>
+          </div>
+          <div class="shift-opt-time">12:00〜 日中ダイヤ</div>
+          <p>基本の行き違い・待避・追抜きを落ち着いて学べる標準ダイヤです。</p>
+        </button>
+
+        <button class="shift-option" data-shift="morning">
+          <div class="shift-opt-head">
+            <span class="shift-opt-title">🌅 朝勤務（通勤ラッシュ）</span>
+            <span class="diff-tag diff-hard">難</span>
+          </div>
+          <div class="shift-opt-time">07:30〜 朝のラッシュ</div>
+          <p>快速・特急・貨物が入り乱れる通勤ラッシュダイヤをさばきます。</p>
+        </button>
+
+        <button class="shift-option" data-shift="evening">
+          <div class="shift-opt-head">
+            <span class="shift-opt-title">🌇 夕方勤務（帰宅ラッシュ）</span>
+            <span class="diff-tag diff-hard">難</span>
+          </div>
+          <div class="shift-opt-time">17:30〜 帰宅ラッシュ</div>
+          <p>特急通過と貨物待避・普通列車の緩急接続を的確にこなす勤務です。</p>
+        </button>
+
+        <button class="shift-option" data-shift="random">
+          <div class="shift-opt-head">
+            <span class="shift-opt-title">🎲 ランダムダイヤ</span>
+            <span class="diff-tag diff-var">毎回変化</span>
+          </div>
+          <div class="shift-opt-time">間隔保証・自動生成</div>
+          <p>選んだステージの配線に合わせて、無理のない間隔でダイヤを毎回生成します。</p>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Shift Evaluation / Results Modal -->
+  <div class="modal-backdrop" id="modal-result" hidden>
+    <div class="modal-card result-card">
+      <div class="modal-header">
+        <h2>勤務終了 — 運転取扱評価</h2>
+      </div>
+      <div class="result-hero">
+        <div class="rank-badge" id="res-rank">S</div>
+        <div class="result-summary">
+          <div class="res-title" id="res-title">優秀運転取扱</div>
+          <div class="res-score">総合得点: <strong id="res-score">1500</strong> 点</div>
+        </div>
+      </div>
+      <div class="result-stats" id="res-stats"></div>
+      <div class="modal-footer">
+        <button class="primary-btn" id="btn-retry-shift">同じ勤務を再挑戦</button>
+        <button class="secondary-btn" id="btn-choose-other">別の勤務を選ぶ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Help / Manual Modal -->
+  <div class="modal-backdrop" id="modal-help" hidden>
+    <div class="modal-card help-card">
+      <div class="modal-header">
+        <h2>白樺駅 信号取扱マニュアル</h2>
+        <button class="modal-close" id="close-help-modal" aria-label="閉じる">✕</button>
+      </div>
+      <div class="help-body">
+        <h3>1. 進路の構成方法（始点・終点ボタン方式）</h3>
+        <ol>
+          <li>信号機の横にある<strong>始点ボタン</strong>（例：<code>1R▶</code> 下り場内、<code>3R▶</code> 1番下り出発）をクリックします。</li>
+          <li>進路を構成できる<strong>終点ボタン</strong>（例：<code>1番着</code> <code>2番着</code> <code>側線着</code> <code>下り発▶</code>）が点滅します。</li>
+          <li>点滅している終点ボタンを押すと、転てつ器が転換し、<strong>進路が白く点灯</strong>して<strong>信号が青（進行）</strong>になります。</li>
+        </ol>
+
+        <h3>2. 連動鎖錠と単線行き違い</h3>
+        <ul>
+          <li><strong>軌道在線鎖錠</strong>：進路上の番線や転てつ器区間に列車がいる場合は構成できません。</li>
+          <li><strong>競合進路鎖錠</strong>：同じ転てつ器区間を使う進路や、同じ番線に両方から進入する進路は同時に構成できません。</li>
+          <li><strong>単線閉そく鎖錠</strong>：対向列車が接近軌道（AT1・AT2）にいる間は、その方向へ出発進路を構成できません。先に対向列車を駅へ入れてください。</li>
+        </ul>
+
+        <h3>3. 番線と列車種別のルール</h3>
+        <ul>
+          <li><strong>旅客列車（普通・快速・特急）</strong>：ホームのある<strong>1番線</strong>または<strong>2番線</strong>を使用します（貨物側線には旅客ホームがありません）。</li>
+          <li><strong>貨物列車（貨物）</strong>：指定が「側線」の列車は<strong>貨物側線（3番線）</strong>へ入れて待避・行き違いを行ってください。</li>
+          <li><strong>通過列車（特急など）</strong>：場内進路と出発進路を両方あらかじめ開通させると、停車せずスムーズに通過します。</li>
+        </ul>
+
+        <h3>4. 進路の自動解錠と取消</h3>
+        <ul>
+          <li>列車が信号を通過すると信号は自動で<strong>赤（停止）</strong>に戻り、進路を通過し終えると<strong>白い進路表示が自動解錠</strong>されます。</li>
+          <li>誤って構成した進路は、上部の<strong>「✕ 進路取消」</strong>ボタンを押してから該当の始点ボタンを押すと取り消せます（列車が転てつ器区間に進入済みの場合は取消不可）。</li>
+        </ul>
+      </div>
+      <div class="modal-footer">
+        <button class="primary-btn" id="btn-help-ok">了解</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts in dependency order (works over file:// and http://) -->
+  <script src="js/stages.js"></script>
+  <script src="js/station.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/interlocking.js"></script>
+  <script src="js/timetable.js"></script>
+  <script src="js/simulation.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

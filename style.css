@@ -1,0 +1,1366 @@
+:root {
+  /* Authentic Japanese Interlocking Panel Palette (マンセル 7.5BG 4/2 青緑つや消し盤面 + 鋼製制御卓筐体) */
+  --bg-room: #14181b;
+  --console-frame: #252b30;
+  --console-bezel: #363f46;
+  --console-border: #4a555e;
+  --panel-teal: #2f4b49;
+  --panel-teal-dark: #253d3b;
+  --panel-teal-light: #385856;
+
+  --card-bg: #1b2226;
+  --card-header: #232c31;
+  --border-subtle: #354249;
+  --border-bright: #4e616b;
+
+  --text-main: #edf2f4;
+  --text-muted: #a6b7be;
+  --text-dim: #738790;
+
+  /* Lamp & Track Diffuser Colors */
+  --track-recess: #182020;
+  --track-locked: #ffffff;
+  --track-occupied: #ff2b2b;
+  --sig-red: #ff2a2a;
+  --sig-green: #14e865;
+  --sig-amber: #ffaa1d;
+  --led-orange: #ff9f2e;
+
+  --font-sans: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", system-ui, -apple-system, sans-serif;
+  --font-mono: "SFMono-Regular", "JetBrains Mono", "Consolas", monospace;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  height: 100%;
+  background: radial-gradient(circle at 50% 0%, #20272c 0%, #111518 100%);
+  color: var(--text-main);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-x: hidden;
+}
+
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  max-width: 1480px;
+  margin: 0 auto;
+  padding: 10px 14px 14px;
+  gap: 10px;
+}
+
+/* ===== Top Console Header Bar (制御卓上部計器帯) ===== */
+.top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  background: linear-gradient(180deg, #323b42 0%, #21282d 55%, #1a2024 100%);
+  border: 2px solid #49565f;
+  border-top-color: #62727d;
+  border-radius: 6px;
+  padding: 8px 14px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 4px 14px rgba(0, 0, 0, 0.45);
+}
+
+.station-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #14191c;
+  border: 1.5px solid #596973;
+  border-radius: 4px;
+  padding: 5px 12px;
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.7);
+}
+
+.status-led {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+  border: 1.5px solid #0b0e10;
+}
+
+.led-green {
+  background: radial-gradient(circle at 35% 35%, #a7ffcb, var(--sig-green) 60%, #077832 100%);
+  box-shadow: 0 0 9px var(--sig-green);
+}
+
+.led-amber {
+  background: radial-gradient(circle at 35% 35%, #fff0a8, var(--sig-amber) 60%, #9c5d00 100%);
+  box-shadow: 0 0 9px var(--sig-amber);
+}
+
+.brand-text h1 {
+  font-size: 14.5px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: #f3f7f9;
+}
+
+.brand-sub {
+  font-size: 10.5px;
+  color: #9cb0b8;
+  letter-spacing: 0.04em;
+}
+
+/* Station Master Digital Clock (駅務用デジタル時計) */
+.clock-cluster {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #0c0f10;
+  border: 2px solid #4d5b63;
+  border-radius: 4px;
+  padding: 4px 12px;
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.9);
+}
+
+.shift-badge {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 3px;
+  background: #233c3a;
+  border: 1px solid #4f7f7b;
+  color: #c8ebe8;
+  letter-spacing: 0.06em;
+}
+
+.digital-clock {
+  font-family: var(--font-mono);
+  font-size: 22px;
+  font-weight: 800;
+  color: #ff9c2a;
+  letter-spacing: 0.1em;
+  text-shadow: 0 0 10px rgba(255, 156, 42, 0.55);
+}
+
+.controls-cluster {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.btn-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Physical Industrial Console Buttons */
+.ctrl-btn {
+  background: linear-gradient(180deg, #3c474f 0%, #273036 100%);
+  color: #eef3f5;
+  border: 1.5px solid #5c6c77;
+  border-bottom-color: #161c20;
+  border-radius: 4px;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-family: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15), 0 2px 3px rgba(0, 0, 0, 0.4);
+  transition: filter 0.1s, transform 0.08s;
+}
+
+.ctrl-btn:hover {
+  filter: brightness(1.15);
+}
+
+.ctrl-btn:active {
+  transform: translateY(1px);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.5);
+}
+
+.ctrl-btn.active {
+  background: linear-gradient(180deg, #2b6f6a 0%, #1d4e4a 100%);
+  border-color: #6fd4cc;
+  color: #ffffff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 0 8px rgba(79, 209, 197, 0.35);
+}
+
+.ctrl-btn.paused {
+  background: linear-gradient(180deg, #c97a16 0%, #8f5207 100%);
+  border-color: #ffd166;
+  color: #fff;
+}
+
+.btn-cancel-mode.active {
+  background: linear-gradient(180deg, #dc2626 0%, #991b1b 100%);
+  border-color: #fca5a5;
+  color: #fff;
+  animation: pulse-red 1s infinite;
+}
+
+.score-cluster {
+  display: flex;
+  gap: 10px;
+  padding: 4px 10px;
+  background: #0d1113;
+  border: 1.5px solid #48565e;
+  border-radius: 4px;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.85);
+}
+
+.score-item {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+}
+
+.score-label {
+  font-size: 10.5px;
+  color: #8fa3ac;
+}
+
+.score-value {
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 800;
+  color: #7df9a8;
+  text-shadow: 0 0 6px rgba(125, 249, 168, 0.35);
+}
+
+/* ===== Main Electronic Interlocking Panel (実物風 連動表示盤筐体) ===== */
+.panel-section {
+  background: linear-gradient(180deg, #3b444b 0%, #262d33 100%);
+  border: 3px solid #55636d;
+  border-bottom-color: #1c2227;
+  border-radius: 8px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+/* Annunciator Strip (警報表示灯・連動状態表示器) */
+.panel-header-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  background: linear-gradient(180deg, #2b3339 0%, #1e2429 100%);
+  border-bottom: 2px solid #48555f;
+  flex-wrap: wrap;
+}
+
+.approach-indicators {
+  display: flex;
+  gap: 8px;
+}
+
+/* Backlit Rectangular Annunciator Lamps (集合警報表示灯) */
+.ind-lamp {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 11px;
+  border-radius: 3px;
+  background: #171d20;
+  border: 2px solid #445058;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.85);
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #5c6e75;
+  transition: all 0.18s;
+}
+
+.ind-lamp .lamp-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #2c363b;
+  border: 1px solid #0e1316;
+}
+
+.ind-lamp.active {
+  background: linear-gradient(180deg, #ffbe3b 0%, #d98200 100%);
+  border-color: #ffe89e;
+  color: #1f1300;
+  box-shadow: 0 0 14px rgba(255, 186, 38, 0.65), inset 0 1px 2px rgba(255, 255, 255, 0.55);
+  animation: blink-approach 0.85s infinite;
+}
+
+.ind-lamp.active .lamp-dot {
+  background: #fff9db;
+  box-shadow: 0 0 6px #ffffff;
+}
+
+.ind-lamp.waiting {
+  background: linear-gradient(180deg, #ff4d4d 0%, #b91c1c 100%);
+  border-color: #fecaca;
+  color: #ffffff;
+  box-shadow: 0 0 16px rgba(239, 68, 68, 0.75), inset 0 1px 2px rgba(255, 255, 255, 0.4);
+}
+
+.ind-lamp.waiting .lamp-dot {
+  background: #ffffff;
+  box-shadow: 0 0 6px #ffffff;
+}
+
+/* Electronic Interlocking Status Display Window */
+.interlock-message {
+  flex: 1;
+  min-width: 280px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  border-radius: 3px;
+  background: #0d1214;
+  border: 1.5px solid #435159;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.85);
+  font-size: 12px;
+}
+
+.interlock-message[data-level="ok"] {
+  border-color: #22c55e;
+  background: #0c1a12;
+}
+
+.interlock-message[data-level="warn"] {
+  border-color: #f59e0b;
+  background: #1d1609;
+}
+
+.interlock-message[data-level="error"] {
+  border-color: #ef4444;
+  background: #210d0d;
+}
+
+.msg-tag {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 2px;
+  background: #2b383f;
+  color: #dbe6eb;
+  flex-shrink: 0;
+  letter-spacing: 0.04em;
+}
+
+.interlock-message[data-level="ok"] .msg-tag {
+  background: #15803d;
+  color: #fff;
+}
+
+.interlock-message[data-level="warn"] .msg-tag {
+  background: #c26d08;
+  color: #fff;
+}
+
+.interlock-message[data-level="error"] .msg-tag {
+  background: #dc2626;
+  color: #fff;
+}
+
+.msg-text {
+  color: #eef4f7;
+  font-weight: 600;
+}
+
+.panel-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Mosaic Interlocking Panel Surface (マンセル 7.5BG 4/2 青緑つや消しモザイク盤面) */
+.board-container {
+  position: relative;
+  width: 100%;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.04) 0%, rgba(0, 0, 0, 0.14) 100%),
+    var(--panel-teal);
+  padding: 8px 10px;
+  user-select: none;
+  box-shadow: inset 0 4px 14px rgba(0, 0, 0, 0.48);
+}
+
+#interlocking-svg {
+  width: 100%;
+  height: auto;
+  max-height: 465px;
+  display: block;
+  border-radius: 4px;
+}
+
+/* SVG Interactive Pushbuttons (照光式押ボタン) */
+.nx-btn {
+  cursor: pointer;
+}
+
+.nx-btn .btn-cap {
+  transition: fill 0.12s, stroke 0.12s, filter 0.12s;
+}
+
+.nx-btn:hover .btn-cap {
+  filter: brightness(1.18);
+}
+
+.nx-btn.selected .btn-cap {
+  fill: #268bd2;
+  stroke: #bae6fd;
+  stroke-width: 2.2;
+}
+
+.nx-btn.active-route .btn-cap {
+  fill: #0f7640;
+  stroke: #6ee7b7;
+  stroke-width: 2;
+}
+
+.nx-btn.cancel-target .btn-cap {
+  fill: #991b1b;
+  stroke: #fecaca;
+  stroke-width: 2.2;
+  animation: svg-blink-red 0.7s infinite;
+}
+
+.nx-btn.exit-blink .btn-cap {
+  fill: #eab308;
+  stroke: #fef9c3;
+  stroke-width: 2.4;
+  animation: svg-blink-exit 0.6s infinite;
+}
+
+.nx-btn.exit-blink text {
+  fill: #1a1200;
+}
+
+.nx-btn.exit-blink-locked .btn-cap {
+  fill: #7c2d12;
+  stroke: #fdba74;
+  stroke-width: 2;
+  animation: svg-blink-warn 0.9s infinite;
+}
+
+.nx-btn.dimmed {
+  opacity: 0.42;
+}
+
+.track-flash-error {
+  animation: svg-flash-err 0.35s 3;
+}
+
+@keyframes svg-blink-exit {
+  0%, 100% { fill: #f59e0b; stroke: #fef08a; }
+  50% { fill: #fef08a; stroke: #ffffff; }
+}
+
+@keyframes svg-blink-warn {
+  0%, 100% { fill: #7c2d12; stroke: #fb923c; }
+  50% { fill: #b45309; stroke: #fed7aa; }
+}
+
+@keyframes svg-blink-red {
+  0%, 100% { fill: #991b1b; stroke: #fca5a5; }
+  50% { fill: #ef4444; stroke: #ffffff; }
+}
+
+@keyframes svg-flash-err {
+  0%, 100% { stroke: #ff2b2b; stroke-width: 9; }
+  50% { stroke: #fde047; stroke-width: 11; }
+}
+
+@keyframes blink-approach {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.7; }
+}
+
+@keyframes pulse-red {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.55); }
+  50% { box-shadow: 0 0 0 5px rgba(239, 68, 68, 0); }
+}
+
+/* ===== Physical Interlocking Lever/Knob Desk (連動てこ操作盤：赤・黒回転つまみ) ===== */
+.lever-desk {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  padding: 10px 14px 11px;
+  background: linear-gradient(180deg, #273d3c 0%, #1d2f2e 45%, #172524 100%);
+  border-top: 3px solid #495d5c;
+  box-shadow: inset 0 3px 10px rgba(0, 0, 0, 0.5);
+  overflow-x: auto;
+}
+
+.lever-desk[hidden] {
+  display: none;
+}
+
+.lever-group {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.lever-group-signals {
+  flex: 0 0 auto;
+  min-width: max-content;
+}
+
+.lever-group-turnouts {
+  flex: 0 0 auto;
+  min-width: max-content;
+}
+
+.lever-group-plate {
+  display: inline-block;
+  align-self: flex-start;
+  background: #12191a;
+  border: 1px solid #6c8987;
+  border-radius: 2px;
+  padding: 2px 9px;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #dbece9;
+  letter-spacing: 0.05em;
+}
+
+.lever-divider {
+  width: 2px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(0, 0, 0, 0.6), rgba(255, 255, 255, 0.08));
+  flex-shrink: 0;
+}
+
+.lever-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 8px;
+}
+
+.knob-unit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 5px 6px;
+  min-width: 68px;
+  border-radius: 5px;
+  background: rgba(12, 20, 20, 0.35);
+  border: 1px solid rgba(155, 190, 186, 0.22);
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.12s, border-color 0.12s;
+}
+
+.knob-unit:hover {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(190, 228, 224, 0.5);
+}
+
+.knob-unit.is-selected {
+  background: rgba(234, 179, 8, 0.16);
+  border-color: #fde047;
+  box-shadow: 0 0 10px rgba(250, 204, 21, 0.3);
+}
+
+.knob-unit.is-active {
+  background: rgba(20, 232, 101, 0.12);
+  border-color: #4ade80;
+}
+
+.knob-unit.is-locked-shake {
+  animation: knob-shake 0.26s ease-in-out;
+}
+
+@keyframes knob-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-3px); }
+  75% { transform: translateX(3px); }
+}
+
+/* Jewel status lamps above each knob */
+.knob-lamps {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 12px;
+}
+
+.knob-lamp-wrap {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 800;
+  color: #93aba8;
+}
+
+.knob-jewel {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #1a2425;
+  border: 1px solid #596f6d;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.8);
+}
+
+.knob-jewel.lit-green {
+  background: radial-gradient(circle at 35% 35%, #c4ffdc, #14e865 65%, #077832 100%);
+  border-color: #86efac;
+  box-shadow: 0 0 7px #14e865;
+}
+
+.knob-jewel.lit-amber {
+  background: radial-gradient(circle at 35% 35%, #fff6c2, #fbbf24 65%, #b45309 100%);
+  border-color: #fef08a;
+  box-shadow: 0 0 7px #fbbf24;
+}
+
+.knob-jewel.lit-white {
+  background: radial-gradient(circle at 35% 35%, #ffffff, #d9f3f0 70%, #648f8b 100%);
+  border-color: #ffffff;
+  box-shadow: 0 0 6px #e6fffd;
+}
+
+.knob-jewel.lit-red {
+  background: radial-gradient(circle at 35% 35%, #ffc4c4, #ff2a2a 65%, #8a0f0f 100%);
+  border-color: #fca5a5;
+  box-shadow: 0 0 7px #ff2a2a;
+}
+
+/* Circular Escutcheon Dial (1種継電連動盤 目盛盤＋L/N/Rクリック領域) */
+.knob-dial {
+  position: relative;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #52646b 0%, #243034 62%, #111719 100%);
+  border: 2px solid #8aa0a8;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.7), inset 0 1px 2px rgba(255, 255, 255, 0.22);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Clickable L / N / R notch buttons around the dial rim */
+.dial-notch {
+  position: absolute;
+  border: none;
+  background: rgba(12, 19, 20, 0.78);
+  color: #dcebe9;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 900;
+  line-height: 1;
+  padding: 2px 4px;
+  border-radius: 3px;
+  cursor: pointer;
+  z-index: 3;
+  border: 1px solid rgba(155, 190, 186, 0.45);
+  transition: background 0.1s, color 0.1s, border-color 0.1s;
+}
+
+.dial-notch:hover {
+  background: #f59e0b;
+  color: #141000;
+  border-color: #fef08a;
+}
+
+.dial-notch.notch-active {
+  background: #14e865;
+  color: #041d0d;
+  border-color: #bbf7d0;
+  box-shadow: 0 0 6px rgba(20, 232, 101, 0.75);
+}
+
+.dial-notch-top { top: -5px; left: 50%; transform: translateX(-50%); }
+.dial-notch-left { top: 4px; left: -12px; }
+.dial-notch-right { top: 4px; right: -12px; }
+
+/* Inner recessed collar */
+.knob-collar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #2d373b, #0c1113 82%);
+  border: 1.5px solid #63757c;
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.9);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Authentic Japanese Teardrop / Winged Rotary Knob (実物風 矢型・水滴型つまみ) */
+.knob-handle {
+  position: relative;
+  width: 16px;
+  height: 40px;
+  border-radius: 8px 8px 6px 6px;
+  clip-path: polygon(50% 0%, 92% 28%, 82% 100%, 18% 100%, 8% 28%);
+  transform: rotate(0deg);
+  transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1);
+  filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.8));
+}
+
+/* White engraved pointer stripe on the pointed nose */
+.knob-handle::before {
+  content: "";
+  position: absolute;
+  top: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 3px;
+  height: 13px;
+  border-radius: 1.5px;
+  background: #ffffff;
+  box-shadow: 0 0 4px rgba(255, 255, 255, 0.9);
+}
+
+/* Central knurled boss cap */
+.knob-handle::after {
+  content: "";
+  position: absolute;
+  top: 56%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #e2ecef, #59696f);
+  border: 1px solid rgba(0, 0, 0, 0.65);
+}
+
+/* Red Signal Lever Knob (赤つまみ：信号てこ) */
+.knob-red {
+  background: linear-gradient(90deg, #7f1010 0%, #d92020 38%, #f43f3f 54%, #8f1414 100%);
+}
+
+/* Black Turnout Lever Knob (黒つまみ：転てつ器単独てこ) */
+.knob-black {
+  background: linear-gradient(90deg, #0d1114 0%, #38434a 38%, #52616a 55%, #12171a 100%);
+}
+
+.knob-unit-3pos {
+  min-width: 96px;
+  padding: 5px 10px 6px;
+}
+
+/* Engraved Nameplate under each knob (てこ銘板) */
+.knob-plate {
+  width: 100%;
+  text-align: center;
+  background: #101618;
+  border: 1px solid #6c8784;
+  border-radius: 2px;
+  padding: 2px 3px;
+  line-height: 1.2;
+}
+
+.knob-plate-id {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.knob-plate-sub {
+  display: block;
+  font-size: 8.5px;
+  font-weight: 700;
+  color: #a9c4c0;
+}
+
+/* Legend Strip (凡例銘板帯) */
+.legend-strip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 6px 14px;
+  background: #1c2227;
+  border-top: 2px solid #44515a;
+  font-size: 11px;
+  color: #b7c8cf;
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.swatch {
+  display: inline-block;
+  width: 24px;
+  height: 6px;
+  border-radius: 1px;
+  border: 1px solid #596970;
+}
+
+.swatch-idle { background: #192222; }
+.swatch-locked { background: #ffffff; box-shadow: 0 0 6px #ffffff; border-color: #ffffff; }
+.swatch-occupied { background: #ff2b2b; box-shadow: 0 0 6px #ff2b2b; border-color: #ff9999; }
+
+.dot-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1px solid #0b0e10;
+}
+
+.dot-green { background: var(--sig-green); box-shadow: 0 0 5px var(--sig-green); }
+.dot-red { background: var(--sig-red); box-shadow: 0 0 5px var(--sig-red); }
+
+.btn-swatch {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 6px;
+  color: #f3f7f9;
+}
+
+.btn-swatch-ent {
+  background: #1c2529;
+  border: 1.5px solid #93a7b0;
+  border-radius: 999px;
+}
+
+.btn-swatch-ext {
+  background: #1d2d33;
+  border: 1.5px solid #9bd2cc;
+  border-radius: 3px;
+}
+
+.legend-hint {
+  margin-left: auto;
+  color: #82969f;
+}
+
+/* ===== Bottom Dock ===== */
+.bottom-dock {
+  display: grid;
+  grid-template-columns: 1.55fr 1fr;
+  gap: 10px;
+  flex: 1;
+  min-height: 215px;
+}
+
+.dock-card {
+  background: var(--card-bg);
+  border: 1.5px solid var(--border-subtle);
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  max-height: 285px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+.dock-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 12px;
+  background: linear-gradient(180deg, #283339 0%, #1e272c 100%);
+  border-bottom: 1.5px solid var(--border-subtle);
+}
+
+.dock-header h2 {
+  font-size: 13px;
+  font-weight: 800;
+  color: #eef4f7;
+  letter-spacing: 0.05em;
+}
+
+.dock-meta {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.mini-btn {
+  background: #2b373e;
+  border: 1px solid #4c5f69;
+  color: #cfe0e6;
+  border-radius: 3px;
+  padding: 2px 8px;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.mini-btn:hover {
+  color: #fff;
+  background: #3a4a53;
+}
+
+/* Timetable */
+.table-wrap {
+  overflow-y: auto;
+  flex: 1;
+}
+
+.timetable-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.timetable-table th {
+  position: sticky;
+  top: 0;
+  background: #1f282d;
+  color: #a6b7be;
+  font-weight: 700;
+  text-align: left;
+  padding: 6px 10px;
+  border-bottom: 1.5px solid var(--border-subtle);
+  font-size: 11px;
+}
+
+.timetable-table td {
+  padding: 6px 10px;
+  border-bottom: 1px solid #263137;
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
+
+.timetable-table tr.row-active {
+  background: rgba(79, 209, 197, 0.09);
+}
+
+.timetable-table tr.row-alert {
+  background: rgba(239, 68, 68, 0.16);
+}
+
+.timetable-table tr.row-done {
+  opacity: 0.48;
+}
+
+.train-type-pill {
+  display: inline-block;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 3px;
+}
+
+.type-local { background: #1f3b4d; color: #bae6fd; }
+.type-rapid { background: #0f5132; color: #a7f3d0; }
+.type-express { background: #7f1d1d; color: #fecaca; }
+.type-freight { background: #78350f; color: #fde68a; }
+
+.dir-tag {
+  font-family: var(--font-sans);
+  font-weight: 700;
+  font-size: 11px;
+}
+
+.dir-down { color: #7dd3fc; }
+.dir-up { color: #f9a8d4; }
+
+.status-pill {
+  display: inline-block;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 3px;
+}
+
+.st-scheduled { background: #263238; color: #90a4ae; }
+.st-approaching { background: #854d0e; color: #fef08a; }
+.st-held { background: #991b1b; color: #fecaca; }
+.st-entering { background: #0e7490; color: #cffafe; }
+.st-stopped { background: #1e3a8a; color: #dbeafe; }
+.st-ready { background: #b45309; color: #fef3c7; }
+.st-departing { background: #047857; color: #d1fae5; }
+.st-done { background: #14532d; color: #86efac; }
+
+/* Log List */
+.log-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 6px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+}
+
+.log-entry {
+  display: flex;
+  gap: 8px;
+  padding: 4px 7px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.025);
+  border-left: 3px solid #546e7a;
+}
+
+.log-entry.lvl-ok { border-left-color: #22c55e; }
+.log-entry.lvl-warn { border-left-color: #f59e0b; background: rgba(245, 158, 11, 0.07); }
+.log-entry.lvl-error { border-left-color: #ef4444; background: rgba(239, 68, 68, 0.1); }
+.log-entry.lvl-info { border-left-color: #38bdf8; }
+
+.log-time {
+  font-family: var(--font-mono);
+  color: var(--text-muted);
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+.log-msg {
+  color: #e6eef2;
+}
+
+/* ===== Modals ===== */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(8, 12, 14, 0.8);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  padding: 16px;
+}
+
+.modal-backdrop[hidden] {
+  display: none;
+}
+
+.modal-card {
+  background: #1b2429;
+  border: 2px solid #4d606a;
+  border-radius: 8px;
+  width: 100%;
+  max-width: 680px;
+  padding: 20px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.modal-header h2 {
+  font-size: 17px;
+  font-weight: 800;
+  color: #f4f8fa;
+}
+
+.modal-close {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  font-size: 18px;
+  cursor: pointer;
+  padding: 2px 6px;
+}
+
+.modal-close:hover { color: #fff; }
+
+.modal-desc {
+  color: var(--text-muted);
+  margin-bottom: 12px;
+  font-size: 13px;
+}
+
+.modal-stage-card {
+  max-width: 780px;
+}
+
+.stage-section-label {
+  font-size: 12px;
+  font-weight: 800;
+  color: #8ce6de;
+  margin: 10px 0 7px;
+  letter-spacing: 0.04em;
+}
+
+.stage-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.stage-card {
+  text-align: left;
+  background: #1a262b;
+  border: 2px solid #3c5059;
+  border-radius: 6px;
+  padding: 10px 11px;
+  color: var(--text-main);
+  cursor: pointer;
+  font-family: inherit;
+  transition: all 0.14s;
+}
+
+.stage-card:hover {
+  background: #23333a;
+  border-color: #6fd4cc;
+}
+
+.stage-card.active {
+  background: #1d3c3a;
+  border-color: #5eead4;
+  box-shadow: 0 0 12px rgba(94, 234, 212, 0.25);
+}
+
+.stage-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+}
+
+.stage-card-badge {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 800;
+  color: #7dd3fc;
+}
+
+.stage-card-title {
+  font-size: 13px;
+  font-weight: 800;
+  margin-bottom: 4px;
+  color: #f4f8fa;
+}
+
+.stage-card p {
+  font-size: 11px;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.shift-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.shift-option {
+  text-align: left;
+  background: #222f35;
+  border: 1.5px solid #3f535d;
+  border-radius: 6px;
+  padding: 12px 14px;
+  color: var(--text-main);
+  cursor: pointer;
+  transition: all 0.14s;
+  font-family: inherit;
+}
+
+.shift-option:hover {
+  background: #2a3c44;
+  border-color: #6fd4cc;
+  transform: translateY(-1px);
+}
+
+.shift-opt-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+}
+
+.shift-opt-title {
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.diff-tag {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 3px;
+}
+
+.diff-normal { background: #14532d; color: #bbf7d0; }
+.diff-hard { background: #991b1b; color: #fecaca; }
+.diff-var { background: #4c1d95; color: #ddd6fe; }
+
+.shift-opt-time {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: #8ce6de;
+  margin-bottom: 6px;
+}
+
+.shift-option p {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* Result Modal */
+.result-card {
+  max-width: 520px;
+}
+
+.result-hero {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  background: #12181b;
+  border: 1.5px solid #3b4d56;
+  border-radius: 6px;
+  padding: 16px;
+  margin-bottom: 14px;
+}
+
+.rank-badge {
+  width: 68px;
+  height: 68px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 38px;
+  font-weight: 900;
+  background: linear-gradient(135deg, #f59e0b, #fbbf24);
+  color: #111827;
+  box-shadow: 0 0 20px rgba(251, 191, 36, 0.35);
+}
+
+.rank-badge.rank-A { background: linear-gradient(135deg, #10b981, #34d399); }
+.rank-badge.rank-B { background: linear-gradient(135deg, #3b82f6, #60a5fa); color: #fff; }
+.rank-badge.rank-C { background: linear-gradient(135deg, #64748b, #94a3b8); color: #fff; }
+.rank-badge.rank-D { background: linear-gradient(135deg, #b91c1c, #ef4444); color: #fff; }
+
+.res-title {
+  font-size: 18px;
+  font-weight: 800;
+  margin-bottom: 4px;
+}
+
+.res-score {
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.res-score strong {
+  font-family: var(--font-mono);
+  font-size: 20px;
+  color: #fde047;
+}
+
+.result-stats {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.stat-box {
+  background: #141c20;
+  border: 1px solid #354750;
+  border-radius: 5px;
+  padding: 9px 12px;
+}
+
+.stat-box-label {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.stat-box-val {
+  font-family: var(--font-mono);
+  font-size: 16px;
+  font-weight: 800;
+  color: #f1f5f9;
+}
+
+/* Help Modal */
+.help-card {
+  max-width: 640px;
+}
+
+.help-body h3 {
+  font-size: 13px;
+  color: #8ce6de;
+  margin: 12px 0 5px;
+}
+
+.help-body h3:first-child {
+  margin-top: 0;
+}
+
+.help-body ol, .help-body ul {
+  padding-left: 20px;
+  color: #d3e0e6;
+  font-size: 12.5px;
+}
+
+.help-body li {
+  margin-bottom: 4px;
+}
+
+.help-body code {
+  background: #243238;
+  padding: 1px 5px;
+  border-radius: 3px;
+  font-family: var(--font-mono);
+  color: #f8fafc;
+}
+
+.modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.primary-btn {
+  background: linear-gradient(180deg, #2d7a73 0%, #1d5954 100%);
+  color: #fff;
+  border: 1.5px solid #6fd4cc;
+  border-radius: 5px;
+  padding: 8px 16px;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.primary-btn:hover { filter: brightness(1.12); }
+
+.secondary-btn {
+  background: #27343b;
+  color: #e2e8f0;
+  border: 1.5px solid #516670;
+  border-radius: 5px;
+  padding: 8px 16px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.secondary-btn:hover { background: #34464f; }
+
+@media (max-width: 960px) {
+  .bottom-dock {
+    grid-template-columns: 1fr;
+  }
+  .shift-grid {
+    grid-template-columns: 1fr;
+  }
+}

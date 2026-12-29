@@ -1,0 +1,779 @@
+// Main Controller: Wires Interlocking Panel, Simulation Loop, Timetable UI, and Modals
+
+(function () {
+  const interlocking = new Interlocking();
+
+  const uiState = {
+    selectedSignal: null,
+    hoverSignal: null,
+    cancelMode: false
+  };
+
+  // DOM References
+  const dom = {
+    brandTitle: document.getElementById('brand-title'),
+    brandSub: document.getElementById('brand-sub'),
+    clock: document.getElementById('sim-clock'),
+    shiftBadge: document.getElementById('shift-badge'),
+    hudScore: document.getElementById('hud-score'),
+    hudProgress: document.getElementById('hud-progress'),
+    sysLed: document.getElementById('sys-led'),
+    btnPause: document.getElementById('btn-pause'),
+    speedBtns: Array.from(document.querySelectorAll('.speed-btn')),
+    btnSound: document.getElementById('btn-sound'),
+    btnShiftMenu: document.getElementById('btn-shift-menu'),
+    btnHelp: document.getElementById('btn-help'),
+    btnCancelMode: document.getElementById('btn-cancel-mode'),
+    btnToggleLevers: document.getElementById('btn-toggle-levers'),
+    leverDesk: document.getElementById('lever-desk'),
+    lampDown: document.getElementById('lamp-approach-down'),
+    lampUp: document.getElementById('lamp-approach-up'),
+    lampDownText: document.getElementById('lamp-down-text'),
+    lampUpText: document.getElementById('lamp-up-text'),
+    msgBox: document.getElementById('interlock-msg'),
+    msgTag: document.getElementById('interlock-msg-tag'),
+    msgText: document.getElementById('interlock-msg-text'),
+    timetableTitle: document.getElementById('timetable-title'),
+    timetableMeta: document.getElementById('timetable-meta'),
+    thCol4: document.getElementById('th-col4'),
+    thCol5: document.getElementById('th-col5'),
+    timetableBody: document.getElementById('timetable-body'),
+    logList: document.getElementById('log-list'),
+    btnClearLog: document.getElementById('btn-clear-log'),
+    signalKnobsRow: document.getElementById('signal-knobs-row'),
+    turnoutKnobsRow: document.getElementById('turnout-knobs-row'),
+    stageGrid: document.getElementById('stage-grid'),
+
+    // Modals
+    modalShift: document.getElementById('modal-shift'),
+    closeShiftModal: document.getElementById('close-shift-modal'),
+    shiftOptions: Array.from(document.querySelectorAll('.shift-option')),
+    modalResult: document.getElementById('modal-result'),
+    resRank: document.getElementById('res-rank'),
+    resTitle: document.getElementById('res-title'),
+    resScore: document.getElementById('res-score'),
+    resStats: document.getElementById('res-stats'),
+    btnRetryShift: document.getElementById('btn-retry-shift'),
+    btnChooseOther: document.getElementById('btn-choose-other'),
+    modalHelp: document.getElementById('modal-help'),
+    closeHelpModal: document.getElementById('close-help-modal'),
+    btnHelpOk: document.getElementById('btn-help-ok')
+  };
+
+  function setStatusMessage(level, tag, text) {
+    dom.msgBox.setAttribute('data-level', level);
+    dom.msgTag.textContent = tag;
+    dom.msgText.textContent = text;
+  }
+
+  function addLog(timeStr, level, text) {
+    const entry = document.createElement('div');
+    entry.className = `log-entry lvl-${level}`;
+    const tSpan = document.createElement('span');
+    tSpan.className = 'log-time';
+    tSpan.textContent = timeStr;
+    const mSpan = document.createElement('span');
+    mSpan.className = 'log-msg';
+    mSpan.textContent = text;
+    entry.appendChild(tSpan);
+    entry.appendChild(mSpan);
+    dom.logList.prepend(entry);
+
+    // Keep log tidy (max 80 entries)
+    while (dom.logList.children.length > 80) {
+      dom.logList.removeChild(dom.logList.lastChild);
+    }
+  }
+
+  const sim = new Simulation(interlocking, {
+    onLog(timeStr, level, msg) {
+      addLog(timeStr, level, msg);
+    },
+    onShiftComplete(evalData) {
+      showResultModal(evalData);
+    }
+  });
+
+  const renderer = new Renderer(document.getElementById('interlocking-svg'), {
+    onEntranceClick(signalId) {
+      handleEntranceClick(signalId);
+    },
+    onEntranceHover(signalId) {
+      uiState.hoverSignal = signalId;
+    },
+    onExitClick(exitId) {
+      handleExitClick(exitId);
+    }
+  });
+
+  // ===== Physical Lever/Knob Desk (stage-aware, dynamically rebuilt per stage) =====
+  let signalLeverNodes = {};
+  let turnoutKnobNodes = {};
+
+  function buildLeverDesk() {
+    const cfg = STATION.getStage().leverDesk;
+    signalLeverNodes = {};
+    turnoutKnobNodes = {};
+
+    // 1. Red Signal Levers
+    dom.signalKnobsRow.innerHTML = '';
+    cfg.signalLevers.forEach((lvr) => {
+      const unit = document.createElement('div');
+      unit.className = 'knob-unit knob-unit-3pos';
+      unit.dataset.leverId = lvr.id;
+
+      const leftNotchHtml = lvr.leftSig
+        ? `<button type="button" class="dial-notch dial-notch-left" data-pos="L" title="${lvr.leftSig}（左回転・反位）">${lvr.leftSig}</button>`
+        : '';
+      const rightNotchHtml = lvr.rightSig
+        ? `<button type="button" class="dial-notch dial-notch-right" data-pos="R" title="${lvr.rightSig}（右回転・反位）">${lvr.rightSig}</button>`
+        : '';
+
+      unit.innerHTML = `
+        <div class="knob-lamps">
+          ${lvr.leftSig ? `<span class="knob-lamp-wrap"><span class="knob-jewel" data-role="lamp-l"></span>L</span>` : ''}
+          <span class="knob-lamp-wrap"><span class="knob-jewel" data-role="lamp-n"></span>N</span>
+          ${lvr.rightSig ? `<span class="knob-lamp-wrap"><span class="knob-jewel" data-role="lamp-r"></span>R</span>` : ''}
+        </div>
+        <div class="knob-dial">
+          ${leftNotchHtml}
+          <button type="button" class="dial-notch dial-notch-top" data-pos="N" title="定位（N）へ復位・取消">N</button>
+          ${rightNotchHtml}
+          <div class="knob-collar" data-role="collar">
+            <div class="knob-handle knob-red" data-role="handle"></div>
+          </div>
+        </div>
+        <div class="knob-plate">
+          <span class="knob-plate-id">${lvr.title}</span>
+          <span class="knob-plate-sub">${lvr.sub}</span>
+        </div>
+      `;
+
+      // Notch buttons: L / N / R
+      const btnL = unit.querySelector('[data-pos="L"]');
+      const btnN = unit.querySelector('[data-pos="N"]');
+      const btnR = unit.querySelector('[data-pos="R"]');
+      const collar = unit.querySelector('[data-role="collar"]');
+
+      if (btnL) {
+        btnL.addEventListener('click', (e) => {
+          e.stopPropagation();
+          handleLeverTurn(lvr, 'L');
+        });
+        btnL.addEventListener('mouseenter', () => { uiState.hoverSignal = lvr.leftSig; });
+        btnL.addEventListener('mouseleave', () => { uiState.hoverSignal = null; });
+      }
+      if (btnR) {
+        btnR.addEventListener('click', (e) => {
+          e.stopPropagation();
+          handleLeverTurn(lvr, 'R');
+        });
+        btnR.addEventListener('mouseenter', () => { uiState.hoverSignal = lvr.rightSig; });
+        btnR.addEventListener('mouseleave', () => { uiState.hoverSignal = null; });
+      }
+      btnN.addEventListener('click', (e) => {
+        e.stopPropagation();
+        handleLeverTurn(lvr, 'N');
+      });
+
+      // Clicking the knob body itself: for 2-pos (1R/2L) toggles N <-> R/L; for 3-pos cycles or returns to N if active
+      collar.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const curPos = getLeverPosition(lvr);
+        if (curPos !== 'N') {
+          handleLeverTurn(lvr, 'N');
+        } else if (lvr.rightSig && !lvr.leftSig) {
+          handleLeverTurn(lvr, 'R');
+        } else if (lvr.leftSig && !lvr.rightSig) {
+          handleLeverTurn(lvr, 'L');
+        } else {
+          // 3-pos knob: click left half -> L, right half -> R
+          const rect = collar.getBoundingClientRect();
+          const relX = e.clientX - rect.left;
+          handleLeverTurn(lvr, relX < rect.width / 2 ? 'L' : 'R');
+        }
+      });
+
+      dom.signalKnobsRow.appendChild(unit);
+      signalLeverNodes[lvr.id] = {
+        lvr,
+        unit,
+        handle: unit.querySelector('[data-role="handle"]'),
+        lampL: unit.querySelector('[data-role="lamp-l"]'),
+        lampN: unit.querySelector('[data-role="lamp-n"]'),
+        lampR: unit.querySelector('[data-role="lamp-r"]'),
+        btnL,
+        btnN,
+        btnR
+      };
+    });
+
+    // 2. Black Turnout Knobs
+    dom.turnoutKnobsRow.innerHTML = '';
+    cfg.turnoutKnobs.forEach(({ id, sub }) => {
+      const unit = document.createElement('div');
+      unit.className = 'knob-unit';
+      unit.dataset.knobTurnout = id;
+      unit.title = `${id}号転てつ器 単独てこ（クリックで定位N / 反位R転換）`;
+
+      unit.innerHTML = `
+        <div class="knob-lamps">
+          <span class="knob-lamp-wrap"><span class="knob-jewel" data-role="lamp-n"></span>N</span>
+          <span class="knob-lamp-wrap"><span class="knob-jewel" data-role="lamp-r"></span>R</span>
+        </div>
+        <div class="knob-dial">
+          <button type="button" class="dial-notch dial-notch-left" data-to-pos="N">N</button>
+          <button type="button" class="dial-notch dial-notch-right" data-to-pos="R">R</button>
+          <div class="knob-collar" data-role="collar">
+            <div class="knob-handle knob-black" data-role="handle"></div>
+          </div>
+        </div>
+        <div class="knob-plate">
+          <span class="knob-plate-id">${id}号</span>
+          <span class="knob-plate-sub">${sub}</span>
+        </div>
+      `;
+
+      unit.querySelector('[data-to-pos="N"]').addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (interlocking.turnouts[id] !== 'N') handleTurnoutKnobClick(id);
+      });
+      unit.querySelector('[data-to-pos="R"]').addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (interlocking.turnouts[id] !== 'R') handleTurnoutKnobClick(id);
+      });
+      unit.querySelector('[data-role="collar"]').addEventListener('click', (e) => {
+        e.stopPropagation();
+        handleTurnoutKnobClick(id);
+      });
+
+      dom.turnoutKnobsRow.appendChild(unit);
+      turnoutKnobNodes[id] = {
+        unit,
+        handle: unit.querySelector('[data-role="handle"]'),
+        lampN: unit.querySelector('[data-role="lamp-n"]'),
+        lampR: unit.querySelector('[data-role="lamp-r"]'),
+        btnN: unit.querySelector('[data-to-pos="N"]'),
+        btnR: unit.querySelector('[data-to-pos="R"]')
+      };
+    });
+  }
+
+  function getLeverPosition(lvr) {
+    const activeL = lvr.leftSig && interlocking.getActiveRouteForSignal(lvr.leftSig);
+    const activeR = lvr.rightSig && interlocking.getActiveRouteForSignal(lvr.rightSig);
+    if (activeL || (lvr.leftSig && uiState.selectedSignal === lvr.leftSig)) return 'L';
+    if (activeR || (lvr.rightSig && uiState.selectedSignal === lvr.rightSig)) return 'R';
+    return 'N';
+  }
+
+  function handleLeverTurn(lvr, targetPos) {
+    if (targetPos === 'N') {
+      // Return to Normal (定位): deselect or cancel active route on either side
+      const activeSig =
+        (lvr.leftSig && interlocking.getActiveRouteForSignal(lvr.leftSig) && lvr.leftSig) ||
+        (lvr.rightSig && interlocking.getActiveRouteForSignal(lvr.rightSig) && lvr.rightSig);
+
+      if (activeSig) {
+        const res = interlocking.cancelRouteBySignal(activeSig);
+        if (res.ok) {
+          SOUND.knobTurn();
+          setStatusMessage('warn', 'てこ復位', `${activeSig}てこを定位（N）へ戻し、進路「${res.route.name}」を取り消しました。`);
+          addLog(TIMETABLE.formatClock(sim.simTime), 'warn', `【てこ復位】${activeSig}を定位に戻し、${res.route.name}を取り消しました。`);
+        } else {
+          SOUND.lockedError();
+          sim.recordLockError();
+          triggerKnobShake(signalLeverNodes[lvr.id]?.unit);
+          if (res.conflictTrack) renderer.flashConflictTrack(res.conflictTrack);
+          setStatusMessage('error', 'てこ鎖錠', res.reason);
+          addLog(TIMETABLE.formatClock(sim.simTime), 'error', res.reason);
+        }
+        return;
+      }
+
+      if (uiState.selectedSignal === lvr.leftSig || uiState.selectedSignal === lvr.rightSig) {
+        SOUND.knobTurn();
+        uiState.selectedSignal = null;
+        setStatusMessage('info', '定位', `${lvr.title}てこを定位（N）へ戻しました。`);
+      }
+      return;
+    }
+
+    const sigId = targetPos === 'L' ? lvr.leftSig : lvr.rightSig;
+    if (!sigId) return;
+
+    // Prevent turning straight across L <-> R while the opposite side is actively locked
+    const oppSig = targetPos === 'L' ? lvr.rightSig : lvr.leftSig;
+    if (oppSig && interlocking.getActiveRouteForSignal(oppSig)) {
+      SOUND.lockedError();
+      sim.recordLockError();
+      triggerKnobShake(signalLeverNodes[lvr.id]?.unit);
+      setStatusMessage('error', 'てこ鎖錠', `【反対側開通中】${oppSig}が開通中のため、先に定位（N）へ復位してから${sigId}へ回してください。`);
+      return;
+    }
+
+    SOUND.knobTurn();
+    handleEntranceClick(sigId);
+  }
+
+  function handleTurnoutKnobClick(turnoutId) {
+    const res = interlocking.toggleTurnoutManual(turnoutId);
+    if (res.ok) {
+      SOUND.knobTurn();
+      const posLabel = res.pos === 'N' ? '定位（N）' : '反位（R）';
+      setStatusMessage('info', '単独転換', `${res.turnout.name}を${posLabel}へ転換しました。`);
+      addLog(TIMETABLE.formatClock(sim.simTime), 'info', `【転てつ器単独操作】${res.turnout.name}を${posLabel}に転換。`);
+    } else {
+      SOUND.lockedError();
+      sim.recordLockError();
+      triggerKnobShake(turnoutKnobNodes[turnoutId]?.unit);
+      if (res.conflictTrack) renderer.flashConflictTrack(res.conflictTrack);
+      setStatusMessage('error', '転てつ器鎖錠', res.reason);
+      addLog(TIMETABLE.formatClock(sim.simTime), 'error', res.reason);
+    }
+  }
+
+  function triggerKnobShake(el) {
+    if (!el) return;
+    el.classList.remove('is-locked-shake');
+    void el.offsetWidth;
+    el.classList.add('is-locked-shake');
+  }
+
+  function updateLeverDesk() {
+    // Sync Red Signal Levers (L / N / R)
+    Object.values(signalLeverNodes).forEach((node) => {
+      const { lvr } = node;
+      const pos = getLeverPosition(lvr);
+      const angle = pos === 'L' ? -45 : pos === 'R' ? 45 : 0;
+
+      const activeL = lvr.leftSig && interlocking.getActiveRouteForSignal(lvr.leftSig);
+      const activeR = lvr.rightSig && interlocking.getActiveRouteForSignal(lvr.rightSig);
+      const selL = lvr.leftSig && uiState.selectedSignal === lvr.leftSig;
+      const selR = lvr.rightSig && uiState.selectedSignal === lvr.rightSig;
+
+      node.handle.style.transform = `rotate(${angle}deg)`;
+      node.unit.classList.toggle('is-selected', !!(selL || selR));
+      node.unit.classList.toggle('is-active', !!(activeL || activeR));
+
+      if (node.lampL) {
+        node.lampL.className = 'knob-jewel' + (activeL ? (interlocking.signals[lvr.leftSig] === 'G' ? ' lit-green' : ' lit-white') : selL ? ' lit-amber' : '');
+      }
+      if (node.lampR) {
+        node.lampR.className = 'knob-jewel' + (activeR ? (interlocking.signals[lvr.rightSig] === 'G' ? ' lit-green' : ' lit-white') : selR ? ' lit-amber' : '');
+      }
+      node.lampN.className = 'knob-jewel' + (pos === 'N' ? ' lit-white' : '');
+
+      if (node.btnL) node.btnL.classList.toggle('notch-active', pos === 'L');
+      if (node.btnR) node.btnR.classList.toggle('notch-active', pos === 'R');
+      node.btnN.classList.toggle('notch-active', pos === 'N');
+    });
+
+    // Sync Black Turnout Knobs
+    Object.entries(turnoutKnobNodes).forEach(([toId, node]) => {
+      const pos = interlocking.turnouts[toId] || 'N';
+      node.handle.style.transform = `rotate(${pos === 'N' ? -45 : 45}deg)`;
+      node.lampN.className = 'knob-jewel' + (pos === 'N' ? ' lit-white' : '');
+      node.lampR.className = 'knob-jewel' + (pos === 'R' ? ' lit-amber' : '');
+      node.btnN.classList.toggle('notch-active', pos === 'N');
+      node.btnR.classList.toggle('notch-active', pos === 'R');
+    });
+  }
+
+  buildLeverDesk();
+
+  // ===== NX Button Interaction =====
+  function handleEntranceClick(signalId) {
+    const sig = STATION.SIGNALS[signalId];
+    if (!sig) return;
+
+    // Cancel mode: cancel active route on this signal
+    if (uiState.cancelMode) {
+      const res = interlocking.cancelRouteBySignal(signalId);
+      if (res.ok) {
+        SOUND.routeCancel();
+        setStatusMessage('warn', '進路取消', `進路「${res.route.name}」を取り消しました。信号は停止（赤）に戻りました。`);
+        addLog(TIMETABLE.formatClock(sim.simTime), 'warn', `【進路取消】${res.route.name}を取り消しました。`);
+      } else {
+        SOUND.lockedError();
+        sim.recordLockError();
+        if (res.conflictTrack) renderer.flashConflictTrack(res.conflictTrack);
+        setStatusMessage('error', '取消不可', res.reason);
+        addLog(TIMETABLE.formatClock(sim.simTime), 'error', res.reason);
+      }
+      setCancelMode(false);
+      return;
+    }
+
+    // Deselect if clicking the same entrance button
+    if (uiState.selectedSignal === signalId) {
+      SOUND.click();
+      uiState.selectedSignal = null;
+      setStatusMessage('info', '待機', '始点選択を解除しました。始点ボタンを押して進路を構成してください。');
+      return;
+    }
+
+    // If this signal already has an active route, tell the user immediately
+    const active = interlocking.getActiveRouteForSignal(signalId);
+    if (active) {
+      SOUND.lockedError();
+      sim.recordLockError();
+      setStatusMessage('error', '開通中', `【進路重複】${sig.name}は既に「${active.route.name}」で開通中です。変更する場合は「✕ 進路取消」を使用してください。`);
+      return;
+    }
+
+    // Select entrance button -> matching exit buttons will blink
+    SOUND.click();
+    uiState.selectedSignal = signalId;
+    const candidates = STATION.getRoutesForSignal(signalId);
+    const exitLabels = candidates.map((r) => STATION.EXIT_BUTTONS[r.exitBtn].label).join('・');
+    setStatusMessage('info', `始点:${signalId}`, `${sig.name}を選択中 — 点滅している終点ボタン（${exitLabels}）を押してください。`);
+  }
+
+  function handleExitClick(exitId) {
+    if (uiState.cancelMode) {
+      setCancelMode(false);
+      return;
+    }
+
+    if (!uiState.selectedSignal) {
+      SOUND.click();
+      setStatusMessage('warn', '操作順序', '先に信号機の横にある始点ボタン（1R〜8L）を押してください。');
+      return;
+    }
+
+    const route = STATION.findRoute(uiState.selectedSignal, exitId);
+    if (!route) {
+      SOUND.lockedError();
+      sim.recordLockError();
+      const sigName = STATION.SIGNALS[uiState.selectedSignal].name;
+      const exitLabel = STATION.EXIT_BUTTONS[exitId].label;
+      const reason = `【進路なし】${sigName}から「${exitLabel}」への進路は定義されていません。点滅している終点ボタンを押してください。`;
+      setStatusMessage('error', '進路不可', reason);
+      addLog(TIMETABLE.formatClock(sim.simTime), 'error', reason);
+      return;
+    }
+
+    const result = interlocking.setRoute(route.id);
+    if (result.ok) {
+      SOUND.routeSet();
+      uiState.selectedSignal = null;
+      setStatusMessage('ok', '進路開通', `進路「${route.name}」を構成しました。白線点灯・${route.signal}進行（青）。`);
+      addLog(TIMETABLE.formatClock(sim.simTime), 'ok', `【進路構成】${route.name}を開通（${route.signal} 進行）。`);
+    } else {
+      SOUND.lockedError();
+      sim.recordLockError();
+      if (result.conflictTrack) renderer.flashConflictTrack(result.conflictTrack);
+      setStatusMessage('error', '鎖錠警報', result.reason);
+      addLog(TIMETABLE.formatClock(sim.simTime), 'error', result.reason);
+      uiState.selectedSignal = null;
+    }
+  }
+
+  function setCancelMode(active) {
+    uiState.cancelMode = !!active;
+    if (uiState.cancelMode) {
+      uiState.selectedSignal = null;
+      dom.btnCancelMode.classList.add('active');
+      setStatusMessage('warn', '取消モード', '取り消したい開通済み進路の始点ボタン（赤点滅）を押してください。');
+    } else {
+      dom.btnCancelMode.classList.remove('active');
+    }
+  }
+
+  // ===== Timetable & HUD Rendering =====
+  function getTrainStatusBadge(tr) {
+    const leg = sim.getCurrentLeg(tr);
+    switch (tr.state) {
+      case 'scheduled':
+        return { text: '接近前', cls: 'st-scheduled' };
+      case 'approaching':
+        return { text: leg.approachTrack === 'BT1' ? `駅間走行 → ${leg.stationName}` : `${leg.stationName} 接近中`, cls: 'st-approaching' };
+      case 'held_home':
+        return { text: `${leg.stationName} 場内停止`, cls: 'st-held' };
+      case 'entering_throat':
+      case 'entering_track':
+        return { text: `${STATION.TRACKS[tr.assignedTrack].shortName} 進入中`, cls: 'st-entering' };
+      case 'stopped': {
+        const rem = Math.max(0, Math.ceil(leg.depTime - sim.simTime));
+        return { text: `${STATION.TRACKS[tr.assignedTrack].shortName} 停車 (${rem}s)`, cls: 'st-stopped' };
+      }
+      case 'ready_depart': {
+        const late = Math.max(0, Math.floor(sim.simTime - leg.depTime));
+        const suffix = late > 0 ? ` +${late}s` : '';
+        return { text: `${STATION.TRACKS[tr.assignedTrack].shortName} 発車待${suffix}`, cls: 'st-ready' };
+      }
+      case 'departing_track':
+      case 'departing_throat':
+      case 'exiting_block':
+        return { text: tr.legIndex === 0 ? '駅間へ発車中' : '区間進出中', cls: 'st-departing' };
+      case 'completed':
+        return { text: tr.delaySec > 15 ? `完了 (+${tr.delaySec}s)` : '定時完了', cls: 'st-done' };
+      default:
+        return { text: '-', cls: 'st-scheduled' };
+    }
+  }
+
+  let lastTimetableRender = 0;
+  function renderTimetable(force) {
+    const now = performance.now();
+    if (!force && now - lastTimetableRender < 250) return;
+    lastTimetableRender = now;
+
+    const rows = sim.trains.map((tr) => {
+      const st = getTrainStatusBadge(tr);
+      const leg = sim.getCurrentLeg(tr);
+      const dirText = tr.dir === 'R' ? '下り ▶' : '◀ 上り';
+      const dirCls = tr.dir === 'R' ? 'dir-down' : 'dir-up';
+      const rowCls =
+        tr.state === 'completed' ? 'row-done' :
+        (tr.state === 'held_home' || (tr.state === 'ready_depart' && sim.simTime > leg.depTime + 5)) ? 'row-alert' :
+        tr.state !== 'scheduled' ? 'row-active' : '';
+
+      return `<tr class="${rowCls}">
+        <td><strong>${tr.id}</strong></td>
+        <td><span class="train-type-pill type-${tr.typeClass}">${tr.type}</span></td>
+        <td><span class="dir-tag ${dirCls}">${dirText}</span></td>
+        <td>${tr.col4Text}</td>
+        <td>${tr.col5Text}</td>
+        <td>${tr.trackHint}</td>
+        <td><span class="status-pill ${st.cls}">${st.text}</span></td>
+      </tr>`;
+    });
+
+    dom.timetableBody.innerHTML = rows.join('');
+  }
+
+  function updateHUD() {
+    const stage = STATION.getStage();
+    dom.clock.textContent = TIMETABLE.formatClock(sim.simTime);
+    dom.shiftBadge.textContent = `${stage.badge}・${sim.shiftName}`;
+    dom.hudScore.textContent = String(sim.stats.score);
+    dom.hudProgress.textContent = `${sim.stats.completedCount}/${sim.trains.length}`;
+
+    const { downState, upState } = sim.getApproachStates();
+    dom.lampDown.className = 'ind-lamp' + (downState !== 'idle' ? ` ${downState}` : '');
+    dom.lampUp.className = 'ind-lamp' + (upState !== 'idle' ? ` ${upState}` : '');
+
+    dom.sysLed.className = 'status-led ' + (sim.paused ? 'led-amber' : 'led-green');
+  }
+
+  // ===== Stage & Shift Selection =====
+  let modalSelectedStageId = 'stage1';
+
+  function buildStageSelector() {
+    dom.stageGrid.innerHTML = '';
+    STAGES.ORDER.forEach((sid) => {
+      const st = STAGES[sid];
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'stage-card' + (sid === modalSelectedStageId ? ' active' : '');
+      btn.dataset.stage = sid;
+      btn.innerHTML = `
+        <div class="stage-card-head">
+          <span class="stage-card-badge">${st.badge}</span>
+          <span class="diff-tag ${st.diffClass}">${st.diffLabel}</span>
+        </div>
+        <div class="stage-card-title">${st.name}</div>
+        <p>${st.desc}</p>
+      `;
+      btn.addEventListener('click', () => {
+        SOUND.click();
+        modalSelectedStageId = sid;
+        dom.stageGrid.querySelectorAll('.stage-card').forEach((c) => {
+          c.classList.toggle('active', c.dataset.stage === sid);
+        });
+      });
+      dom.stageGrid.appendChild(btn);
+    });
+  }
+
+  function applyStageChrome() {
+    const stage = STATION.getStage();
+    dom.brandTitle.textContent = stage.fullTitle;
+    dom.brandSub.textContent = stage.subtitle;
+    dom.lampDownText.textContent = stage.approachLabels.down;
+    dom.lampUpText.textContent = stage.approachLabels.up;
+    dom.timetableTitle.textContent = stage.timetableHeaders.title;
+    dom.timetableMeta.textContent = stage.timetableHeaders.meta;
+    dom.thCol4.textContent = stage.timetableHeaders.col4;
+    dom.thCol5.textContent = stage.timetableHeaders.col5;
+  }
+
+  function startShift(shiftId, stageId) {
+    const targetStage = stageId || sim.stageId || 'stage1';
+    sim.reset(shiftId, targetStage);
+    modalSelectedStageId = sim.stageId;
+    uiState.selectedSignal = null;
+    uiState.hoverSignal = null;
+    setCancelMode(false);
+    applyStageChrome();
+    renderer.rebuildBoard();
+    buildLeverDesk();
+
+    dom.logList.innerHTML = '';
+    dom.modalShift.hidden = true;
+    dom.modalResult.hidden = true;
+    updatePauseButton();
+    const stage = STATION.getStage();
+    setStatusMessage('info', '勤務開始', `${stage.badge}「${stage.name}」${sim.shiftName}を開始しました。始点→終点ボタンで進路を構成してください。`);
+    addLog(TIMETABLE.formatClock(sim.simTime), 'info', `【勤務開始】${stage.badge} ${stage.name} ／ ${sim.shiftName}（全${sim.trains.length}本）`);
+    renderTimetable(true);
+    updateHUD();
+  }
+
+  function showResultModal(ev) {
+    dom.resRank.textContent = ev.rank;
+    dom.resRank.className = `rank-badge rank-${ev.rank}`;
+    dom.resTitle.textContent = ev.title;
+    dom.resScore.textContent = String(ev.score);
+
+    const statsHtml = [
+      ['完了列車数', `${ev.totalTrains} 本`],
+      ['定時運行率', `${ev.onTimeRate}% (${ev.onTimeCount}/${ev.totalTrains})`],
+      ['平均遅延時間', `${ev.avgDelay} 秒`],
+      ['場内信号停止', `${ev.homeStops} 回`],
+      ['番線誤り', `${ev.wrongTracks} 回`],
+      ['鎖錠警報回数', `${ev.lockErrors} 回`]
+    ].map(([label, val]) => `
+      <div class="stat-box">
+        <div class="stat-box-label">${label}</div>
+        <div class="stat-box-val">${val}</div>
+      </div>
+    `).join('');
+    dom.resStats.innerHTML = statsHtml;
+    dom.modalResult.hidden = false;
+  }
+
+  function updatePauseButton() {
+    if (sim.paused) {
+      dom.btnPause.textContent = '▶ 再開';
+      dom.btnPause.classList.add('paused');
+    } else {
+      dom.btnPause.textContent = '⏸ 一時停止';
+      dom.btnPause.classList.remove('paused');
+    }
+  }
+
+  // ===== Event Listeners =====
+  dom.btnPause.addEventListener('click', () => {
+    sim.paused = !sim.paused;
+    SOUND.click();
+    updatePauseButton();
+    setStatusMessage(
+      sim.paused ? 'warn' : 'info',
+      sim.paused ? '一時停止' : '再開',
+      sim.paused ? 'シミュレーションを一時停止中です。「▶ 再開」またはSpaceキーで再開します。' : '運転取扱を再開しました。'
+    );
+  });
+
+  dom.speedBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const spd = Number(btn.dataset.speed) || 1;
+      sim.speed = spd;
+      SOUND.click();
+      dom.speedBtns.forEach((b) => b.classList.toggle('active', b === btn));
+    });
+  });
+
+  dom.btnSound.addEventListener('click', () => {
+    const next = !SOUND.isEnabled();
+    SOUND.setEnabled(next);
+    dom.btnSound.textContent = next ? '🔊 音' : '🔇 消音';
+    if (next) SOUND.click();
+  });
+
+  dom.btnCancelMode.addEventListener('click', () => {
+    SOUND.click();
+    setCancelMode(!uiState.cancelMode);
+  });
+
+  dom.btnToggleLevers.addEventListener('click', () => {
+    SOUND.click();
+    const isNowVisible = dom.leverDesk.hidden;
+    dom.leverDesk.hidden = !isNowVisible;
+    dom.btnToggleLevers.classList.toggle('active', isNowVisible);
+  });
+
+  dom.btnClearLog.addEventListener('click', () => {
+    dom.logList.innerHTML = '';
+  });
+
+  dom.btnShiftMenu.addEventListener('click', () => {
+    SOUND.click();
+    modalSelectedStageId = sim.stageId;
+    buildStageSelector();
+    dom.modalShift.hidden = false;
+  });
+
+  dom.closeShiftModal.addEventListener('click', () => {
+    dom.modalShift.hidden = true;
+  });
+
+  dom.shiftOptions.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      SOUND.click();
+      startShift(btn.dataset.shift, modalSelectedStageId);
+    });
+  });
+
+  dom.btnRetryShift.addEventListener('click', () => {
+    SOUND.click();
+    startShift(sim.shiftId, sim.stageId);
+  });
+
+  dom.btnChooseOther.addEventListener('click', () => {
+    SOUND.click();
+    dom.modalResult.hidden = true;
+    modalSelectedStageId = sim.stageId;
+    buildStageSelector();
+    dom.modalShift.hidden = false;
+  });
+
+  dom.btnHelp.addEventListener('click', () => {
+    SOUND.click();
+    dom.modalHelp.hidden = false;
+  });
+
+  dom.closeHelpModal.addEventListener('click', () => {
+    dom.modalHelp.hidden = true;
+  });
+
+  dom.btnHelpOk.addEventListener('click', () => {
+    dom.modalHelp.hidden = true;
+  });
+
+  // Keyboard shortcuts
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      uiState.selectedSignal = null;
+      setCancelMode(false);
+      dom.modalHelp.hidden = true;
+      dom.modalShift.hidden = true;
+      setStatusMessage('info', '待機', '選択を解除しました。');
+    } else if (e.code === 'Space' && dom.modalShift.hidden && dom.modalHelp.hidden && dom.modalResult.hidden) {
+      e.preventDefault();
+      dom.btnPause.click();
+    }
+  });
+
+  // ===== Main Animation Loop =====
+  let lastFrame = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.1, (now - lastFrame) / 1000);
+    lastFrame = now;
+
+    sim.step(dt);
+    renderer.render(sim, uiState);
+    updateLeverDesk();
+    updateHUD();
+    renderTimetable(false);
+
+    requestAnimationFrame(loop);
+  }
+
+  // Boot with Stage 1 昼勤務 ready to play immediately
+  buildStageSelector();
+  startShift('noon', 'stage1');
+  requestAnimationFrame(loop);
+})();

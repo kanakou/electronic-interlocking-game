@@ -1,0 +1,470 @@
+// 2-Station CTC Real-Time Train Simulation & Scoring Engine
+
+window.Simulation = (function () {
+  class TrainSimulation {
+    constructor(interlocking, callbacks) {
+      this.interlocking = interlocking;
+      this.callbacks = callbacks || {};
+      this.reset('noon');
+    }
+
+    reset(shiftId, stageId) {
+      const targetStage = stageId || STATION.id || 'stage1';
+      STATION.setStage(targetStage);
+      this.stageId = STATION.id;
+      const shift = TIMETABLE.getShift(this.stageId, shiftId);
+      this.shiftId = shift.id;
+      this.shiftName = shift.name;
+      const schedule = shift.build();
+      this.startSec = shift.startSec;
+      this.simTime = this.startSec;
+      this.paused = false;
+      this.speed = 1;
+      this.finished = false;
+
+      this.interlocking.reset();
+
+      this.trains = schedule.map((cfg) => ({
+        ...cfg,
+        legIndex: 0, // 0 = first station, 1 = second station
+        state: 'scheduled', // scheduled | approaching | held_home | entering_throat | entering_track | stopped | ready_depart | departing_track | departing_throat | exiting_block | completed
+        currentTrack: null,
+        viaTrack: null,
+        assignedTrack: null,
+        homeRouteId: null,
+        departRouteId: null,
+        prevExitThroat: null,
+        progress: 0,
+        dwellElapsed: 0,
+        wasHeldAtHome: false,
+        delaySec: 0,
+        wrongTrack: false,
+        x: -100,
+        y: -100
+      }));
+
+      this.stats = {
+        score: 1000,
+        completedCount: 0,
+        onTimeCount: 0,
+        totalDelaySec: 0,
+        homeStops: 0,
+        lockErrors: 0,
+        wrongTracks: 0
+      };
+    }
+
+    emitLog(level, msg) {
+      if (this.callbacks.onLog) {
+        this.callbacks.onLog(TIMETABLE.formatClock(this.simTime), level, msg);
+      }
+    }
+
+    recordLockError() {
+      this.stats.lockErrors += 1;
+    }
+
+    getCurrentLeg(tr) {
+      return tr.legs[tr.legIndex] || tr.legs[tr.legs.length - 1];
+    }
+
+    getApproachStates() {
+      let downState = 'idle';
+      let upState = 'idle';
+
+      for (const tr of this.trains) {
+        if (tr.legIndex !== 0) continue;
+        if (tr.dir === 'R') {
+          if (tr.state === 'held_home') downState = 'waiting';
+          else if (tr.state === 'approaching' && downState !== 'waiting') downState = 'active';
+        } else {
+          if (tr.state === 'held_home') upState = 'waiting';
+          else if (tr.state === 'approaching' && upState !== 'waiting') upState = 'active';
+        }
+      }
+      return { downState, upState };
+    }
+
+    step(dtReal) {
+      if (this.paused || this.finished) return;
+      const dt = dtReal * this.speed;
+      this.simTime += dt;
+
+      for (const tr of this.trains) {
+        this.updateTrain(tr, dt);
+      }
+
+      this.syncOccupancy();
+
+      if (!this.finished && this.trains.length > 0 && this.trains.every((t) => t.state === 'completed')) {
+        this.finished = true;
+        SOUND.shiftComplete();
+        this.emitLog('ok', `【勤務終了】${this.shiftName}の全列車（${this.trains.length}本）の取扱が完了しました。`);
+        if (this.callbacks.onShiftComplete) {
+          this.callbacks.onShiftComplete(this.getEvaluation());
+        }
+      }
+    }
+
+    syncOccupancy() {
+      const occ = {};
+      Object.keys(STATION.TRACKS).forEach((tid) => { occ[tid] = []; });
+
+      for (const tr of this.trains) {
+        if (tr.state === 'scheduled' || tr.state === 'completed') continue;
+
+        const leg = this.getCurrentLeg(tr);
+        const add = (tid) => {
+          if (tid && occ[tid] && !occ[tid].includes(tr.id)) {
+            occ[tid].push(tr.id);
+          }
+        };
+
+        switch (tr.state) {
+          case 'approaching':
+          case 'held_home':
+            if (tr.legIndex === 1 && tr.progress < 0.18 && tr.prevExitThroat) {
+              add(tr.prevExitThroat);
+            }
+            add(leg.approachTrack);
+            break;
+          case 'entering_throat':
+            if (tr.progress < 0.22) add(leg.approachTrack);
+            add(leg.enterThroat);
+            if (tr.progress > 0.78) add(tr.assignedTrack);
+            break;
+          case 'entering_track':
+            if (tr.progress < 0.14) add(leg.enterThroat);
+            add(tr.assignedTrack);
+            break;
+          case 'stopped':
+          case 'ready_depart':
+            add(tr.assignedTrack);
+            break;
+          case 'departing_track':
+            add(tr.assignedTrack);
+            if (tr.progress > 0.86) add(leg.exitThroat);
+            break;
+          case 'departing_throat':
+            if (tr.progress < 0.22) add(tr.assignedTrack);
+            add(leg.exitThroat);
+            if (tr.progress > 0.78) add(leg.nextBlock);
+            break;
+          case 'exiting_block':
+            if (tr.progress < 0.20) add(leg.exitThroat);
+            add(leg.nextBlock);
+            break;
+        }
+      }
+
+      this.interlocking.setOccupancy(occ);
+    }
+
+    updateTrain(tr, dt) {
+      const leg = this.getCurrentLeg(tr);
+
+      if (tr.state === 'scheduled') {
+        if (this.simTime >= tr.spawnTime) {
+          const blockBusy = this.interlocking.isTrackOccupied(leg.approachTrack) ||
+                            this.interlocking.isApproachLockedForDeparture(leg.approachTrack);
+          if (!blockBusy) {
+            tr.state = 'approaching';
+            tr.currentTrack = leg.approachTrack;
+            tr.progress = 0.02;
+            this.updateTrainXY(tr);
+            SOUND.approach();
+            const dirLabel = tr.dir === 'R' ? '下り（桜町方）' : '上り（青葉方）';
+            this.emitLog('info', `【列車接近】${tr.id}（${tr.type}・${dirLabel}）が${leg.approachTrack}に進入しました。`);
+          }
+        }
+        return;
+      }
+
+      if (tr.state === 'approaching') {
+        const prev = tr.progress;
+        const duration = leg.approachTrack === 'BT1' ? 12.5 : 10.5;
+        tr.progress += (dt / duration) * tr.speedMult;
+
+        // Release previous station's departure route once train clears its exit throat into BT1
+        if (tr.legIndex === 1 && prev < 0.20 && tr.progress >= 0.20 && tr.departRouteId) {
+          const released = this.interlocking.releaseRoute(tr.departRouteId);
+          if (released) {
+            SOUND.autoUnlock();
+            this.emitLog('info', `【自動解錠】${tr.id}の駅間進入により、進路「${released.name}」が自動解錠されました。`);
+          }
+          tr.departRouteId = null;
+          tr.prevExitThroat = null;
+        }
+
+        if (tr.progress >= 0.90) {
+          const activeHome = this.interlocking.getActiveRouteForSignal(leg.homeSignal);
+          if (activeHome && activeHome.signalCleared) {
+            this.enterHomeRoute(tr, activeHome);
+          } else if (tr.progress >= 0.96) {
+            tr.progress = 0.96;
+            tr.state = 'held_home';
+            if (!tr.wasHeldAtHome) {
+              tr.wasHeldAtHome = true;
+              this.stats.homeStops += 1;
+              this.stats.score = Math.max(0, this.stats.score - 15);
+              this.emitLog('warn', `【場内停止】${tr.id}が${leg.stationName}${leg.homeSignal}赤のため手前で停車しました（-15点）。`);
+            }
+          }
+        }
+        this.updateTrainXY(tr);
+        return;
+      }
+
+      if (tr.state === 'held_home') {
+        const activeHome = this.interlocking.getActiveRouteForSignal(leg.homeSignal);
+        if (activeHome && activeHome.signalCleared) {
+          this.enterHomeRoute(tr, activeHome);
+        }
+        this.updateTrainXY(tr);
+        return;
+      }
+
+      if (tr.state === 'entering_throat') {
+        tr.progress += (dt / 5.2) * tr.speedMult;
+        if (tr.progress >= 1) {
+          tr.state = 'entering_track';
+          tr.currentTrack = tr.assignedTrack;
+          tr.progress = 0;
+        }
+        this.updateTrainXY(tr);
+        return;
+      }
+
+      if (tr.state === 'entering_track') {
+        const prev = tr.progress;
+        tr.progress += (dt / (leg.isPass ? 4.8 : 6.5)) * tr.speedMult;
+
+        // Auto-unlock home route once train clears throat
+        if (prev < 0.16 && tr.progress >= 0.16 && tr.homeRouteId) {
+          const released = this.interlocking.releaseRoute(tr.homeRouteId);
+          if (released) {
+            SOUND.autoUnlock();
+            this.emitLog('info', `【自動解錠】${tr.id}の進入完了により、進路「${released.name}」が自動解錠されました。`);
+          }
+          tr.homeRouteId = null;
+        }
+
+        if (leg.isPass) {
+          if (tr.progress >= 0.80) {
+            const depSig = STATION.getDepartureSignalFor(tr.assignedTrack, tr.dir);
+            const activeDep = depSig ? this.interlocking.getActiveRouteForSignal(depSig.id) : null;
+            if (activeDep && activeDep.signalCleared) {
+              this.startDeparture(tr, activeDep, true);
+              return;
+            } else if (tr.progress >= 0.88) {
+              tr.progress = 0.88;
+              tr.state = 'ready_depart';
+              this.emitLog('warn', `【通過抑止】通過列車${tr.id}が${leg.stationName}出発信号赤のため停車しました。`);
+            }
+          }
+        } else if (tr.progress >= 0.50) {
+          tr.progress = 0.50;
+          tr.state = 'stopped';
+          tr.dwellElapsed = 0;
+          this.checkTrackAssignment(tr, leg);
+        }
+
+        this.updateTrainXY(tr);
+        return;
+      }
+
+      if (tr.state === 'stopped') {
+        tr.dwellElapsed += dt;
+        if (tr.dwellElapsed >= leg.minDwell && this.simTime >= leg.depTime - 1) {
+          tr.state = 'ready_depart';
+        }
+        this.updateTrainXY(tr);
+        return;
+      }
+
+      if (tr.state === 'ready_depart') {
+        const depSig = STATION.getDepartureSignalFor(tr.assignedTrack, tr.dir);
+        const activeDep = depSig ? this.interlocking.getActiveRouteForSignal(depSig.id) : null;
+        if (activeDep && activeDep.signalCleared) {
+          this.startDeparture(tr, activeDep, false);
+        }
+        this.updateTrainXY(tr);
+        return;
+      }
+
+      if (tr.state === 'departing_track') {
+        tr.progress += (dt / 4.2) * tr.speedMult;
+        if (tr.progress >= 1) {
+          tr.state = 'departing_throat';
+          tr.currentTrack = leg.exitThroat;
+          tr.viaTrack = tr.assignedTrack;
+          tr.progress = 0;
+        }
+        this.updateTrainXY(tr);
+        return;
+      }
+
+      if (tr.state === 'departing_throat') {
+        tr.progress += (dt / 5.0) * tr.speedMult;
+        if (tr.progress >= 1) {
+          const hasNextLeg = tr.legIndex < tr.legs.length - 1;
+          if (hasNextLeg) {
+            // Transition to next station via inter-station single-track block BT1
+            tr.prevExitThroat = leg.exitThroat;
+            tr.legIndex += 1;
+            tr.state = 'approaching';
+            tr.currentTrack = tr.legs[tr.legIndex].approachTrack;
+            tr.viaTrack = null;
+            tr.assignedTrack = null;
+            tr.progress = 0.02;
+          } else {
+            // Final leg: exit into approach/exit block
+            tr.state = 'exiting_block';
+            tr.currentTrack = leg.nextBlock;
+            tr.viaTrack = null;
+            tr.progress = 0;
+          }
+        }
+        this.updateTrainXY(tr);
+        return;
+      }
+
+      if (tr.state === 'exiting_block') {
+        tr.progress += (dt / 8.0) * tr.speedMult;
+        if (tr.progress >= 1) {
+          if (tr.departRouteId) {
+            const released = this.interlocking.releaseRoute(tr.departRouteId);
+            if (released) {
+              SOUND.autoUnlock();
+              this.emitLog('info', `【自動解錠】${tr.id}の進出完了により、進路「${released.name}」が自動解錠されました。`);
+            }
+            tr.departRouteId = null;
+          }
+          tr.state = 'completed';
+          tr.currentTrack = null;
+          this.stats.completedCount += 1;
+        }
+        this.updateTrainXY(tr);
+      }
+    }
+
+    enterHomeRoute(tr, activeHome) {
+      tr.homeRouteId = activeHome.route.id;
+      tr.assignedTrack = activeHome.route.destTrack;
+      tr.viaTrack = activeHome.route.destTrack;
+      tr.currentTrack = activeHome.route.throatTrack;
+      tr.state = 'entering_throat';
+      tr.progress = 0;
+      this.interlocking.onTrainPassSignal(activeHome.route.id);
+      this.emitLog('ok', `【進入】${tr.id}が${activeHome.route.signal}進行現示により${STATION.TRACKS[tr.assignedTrack].shortName}へ進入。`);
+    }
+
+    checkTrackAssignment(tr, leg) {
+      const assignedObj = STATION.TRACKS[tr.assignedTrack];
+      const isFreightTrack = !!(assignedObj && assignedObj.isFreight);
+      const needsFreight = leg.trackRule === 'freight' || leg.trackRule === 'freight5';
+
+      if (leg.trackRule === 'platform' && isFreightTrack) {
+        tr.wrongTrack = true;
+        this.stats.wrongTracks += 1;
+        this.stats.score = Math.max(0, this.stats.score - 40);
+        this.emitLog('error', `【番線誤り】旅客列車${tr.id}がホームのない貨物側線に入線しました（-40点）。`);
+      } else if (needsFreight && !isFreightTrack) {
+        tr.wrongTrack = true;
+        this.stats.wrongTracks += 1;
+        this.stats.score = Math.max(0, this.stats.score - 20);
+        this.emitLog('warn', `【指定外番線】貨物列車${tr.id}は貨物側線指定ですが、${assignedObj.shortName}に入線しました（-20点）。`);
+      } else {
+        this.emitLog('info', `【到着】${tr.id}が${assignedObj.shortName}に停車しました。`);
+      }
+    }
+
+    startDeparture(tr, activeDep, wasPassingSmoothly) {
+      const leg = this.getCurrentLeg(tr);
+      const isLastLeg = tr.legIndex === tr.legs.length - 1;
+      tr.departRouteId = activeDep.route.id;
+      this.interlocking.onTrainPassSignal(activeDep.route.id);
+
+      const delay = Math.max(0, Math.round(this.simTime - leg.depTime));
+      if (isLastLeg) {
+        tr.delaySec = delay;
+        this.stats.totalDelaySec += delay;
+        if (delay <= 15) {
+          this.stats.onTimeCount += 1;
+          const smoothBonus = (!tr.wasHeldAtHome && !tr.wrongTrack) ? 60 : 0;
+          const passBonus = wasPassingSmoothly ? 30 : 0;
+          const gained = 120 + smoothBonus + passBonus;
+          this.stats.score += gained;
+          this.emitLog('ok', `【${wasPassingSmoothly ? '定時通過' : '定時発車'}】${tr.id}が${leg.stationName}を出発（+${gained}点）。`);
+        } else {
+          const penalty = Math.min(100, Math.floor((delay - 15) / 10) * 15);
+          const gained = Math.max(0, 90 - penalty);
+          this.stats.score += gained;
+          this.emitLog('warn', `【遅延発車】${tr.id}が${leg.stationName}を${delay}秒遅れで出発（+${gained}点）。`);
+        }
+      } else {
+        const gained = delay <= 15 ? 50 : 20;
+        this.stats.score += gained;
+        this.emitLog('ok', `【駅間発車】${tr.id}が${leg.stationName}を出発し駅間単線（BT1）へ進入（+${gained}点）。`);
+      }
+
+      if (wasPassingSmoothly) {
+        tr.state = 'departing_throat';
+        tr.currentTrack = leg.exitThroat;
+        tr.viaTrack = tr.assignedTrack;
+        tr.progress = 0;
+      } else {
+        tr.state = 'departing_track';
+      }
+    }
+
+    updateTrainXY(tr) {
+      if (!tr.currentTrack) return;
+      const path = STATION.getTrackPath(tr.currentTrack, tr.dir, tr.viaTrack);
+      const pt = STATION.samplePolyline(path, tr.progress);
+      tr.x = pt.x;
+      tr.y = pt.y;
+    }
+
+    getEvaluation() {
+      const total = this.trains.length || 1;
+      const onTimeRate = Math.round((this.stats.onTimeCount / total) * 100);
+      const avgDelay = Math.round(this.stats.totalDelaySec / total);
+      const score = this.stats.score;
+
+      let rank = 'C';
+      let title = '要改善';
+      if (onTimeRate >= 95 && this.stats.homeStops === 0 && this.stats.wrongTracks === 0) {
+        rank = 'S';
+        title = '優秀運転取扱（パーフェクト）';
+      } else if (onTimeRate >= 80 && this.stats.wrongTracks === 0) {
+        rank = 'A';
+        title = '優良運転取扱';
+      } else if (onTimeRate >= 60) {
+        rank = 'B';
+        title = '良好運転取扱';
+      } else if (onTimeRate >= 40) {
+        rank = 'C';
+        title = '要改善（遅延多発）';
+      } else {
+        rank = 'D';
+        title = '再訓練推奨';
+      }
+
+      return {
+        rank,
+        title,
+        score,
+        totalTrains: this.trains.length,
+        onTimeCount: this.stats.onTimeCount,
+        onTimeRate,
+        avgDelay,
+        homeStops: this.stats.homeStops,
+        wrongTracks: this.stats.wrongTracks,
+        lockErrors: this.stats.lockErrors
+      };
+    }
+  }
+
+  return TrainSimulation;
+})();
