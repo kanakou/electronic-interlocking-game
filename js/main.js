@@ -35,7 +35,9 @@
     startBtnHelp: document.getElementById('start-btn-help'),
     startStageGrid: document.getElementById('start-stage-grid'),
     btnCancelMode: document.getElementById('btn-cancel-mode'),
+    appShell: document.querySelector('.app-shell'),
     panelSection: document.querySelector('.panel-section'),
+    boardContainer: document.getElementById('board-container'),
     cancelModeBanner: document.getElementById('cancel-mode-banner'),
     btnToggleLevers: document.getElementById('btn-toggle-levers'),
     leverDesk: document.getElementById('lever-desk'),
@@ -1128,8 +1130,27 @@
   dom.btnToggleLevers.addEventListener('click', () => {
     SOUND.click();
     const isNowVisible = dom.leverDesk.hidden;
-    dom.leverDesk.hidden = !isNowVisible;
+    if (isNowVisible) {
+      if (dom.boardContainer && dom.appShell) {
+        const curH = Math.max(300, Math.round(dom.boardContainer.getBoundingClientRect().height));
+        dom.appShell.style.setProperty('--board-locked-h', `${curH}px`);
+        dom.appShell.classList.add('lever-desk-open');
+      }
+      dom.leverDesk.hidden = false;
+    } else {
+      dom.leverDesk.hidden = true;
+      if (dom.appShell) {
+        dom.appShell.classList.remove('lever-desk-open');
+        dom.appShell.style.removeProperty('--board-locked-h');
+      }
+    }
     dom.btnToggleLevers.classList.toggle('active', isNowVisible);
+  });
+
+  window.addEventListener('resize', () => {
+    if (dom.appShell && dom.appShell.classList.contains('lever-desk-open')) {
+      dom.appShell.style.removeProperty('--board-locked-h');
+    }
   });
 
   dom.btnClearLog.addEventListener('click', () => {

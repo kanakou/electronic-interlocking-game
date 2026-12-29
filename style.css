@@ -58,6 +58,28 @@ html, body {
   overflow: hidden;
 }
 
+/* Keep interlocking board full-size when lever desk is open (allow vertical scroll instead of squishing SVG) */
+.app-shell.lever-desk-open {
+  height: auto;
+  min-height: 100dvh;
+  overflow: visible;
+}
+
+.app-shell.lever-desk-open .panel-section {
+  flex: 0 0 auto;
+}
+
+.app-shell.lever-desk-open .board-container {
+  flex: 0 0 auto;
+  height: var(--board-locked-h, clamp(340px, 56dvh, 620px));
+}
+
+.app-shell.lever-desk-open .bottom-dock {
+  flex: 0 0 auto;
+  height: 230px;
+  max-height: none;
+}
+
 /* ===== Top Console Header Bar (制御卓上部計器帯) ===== */
 .top-bar {
   display: flex;
