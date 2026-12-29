@@ -274,6 +274,63 @@ console.log('\n=== 3. 折り返し運用・到着遅延波及テスト (Stage 3 
   }
 }
 
+console.log('\n=== 4. 多現示（注意Y/進行G/入換W）＆ 接近鎖錠（時素解錠）テスト ===');
+{
+  // 4a. Stage 1: Straight home (1R-1T) shows Y when departure 3R is red, upgrades to G when 3R clears
+  STATION.setStage('stage1');
+  const il = new Interlocking();
+  il.reset();
+  const r1 = il.setRoute('1R-1T');
+  if (!r1.ok || il.signals['1R'] !== 'Y') {
+    failures.push(`[aspect] Stage 1 1R-1T（出発赤）の現示がYではありません: ${il.signals['1R']}`);
+  }
+  const r3 = il.setRoute('3R-DOWN');
+  if (!r3.ok || il.signals['3R'] !== 'G' || il.signals['1R'] !== 'G') {
+    failures.push(`[aspect] Stage 1 3R開通後の1R連動昇格がGになりませんでした: 1R=${il.signals['1R']}, 3R=${il.signals['3R']}`);
+  }
+
+  // 4b. Diverging route (1R-2T) stays Y even when departure 5R is cleared
+  il.reset();
+  il.setRoute('1R-2T');
+  il.setRoute('5R-DOWN');
+  if (il.signals['1R'] !== 'Y' || il.signals['5R'] !== 'Y') {
+    failures.push(`[aspect] Stage 1 分岐側進路(1R-2T/5R-DOWN)がYになりませんでした: 1R=${il.signals['1R']}, 5R=${il.signals['5R']}`);
+  }
+
+  // 4c. Approach locking: cancelling 1R-1T while AT1 is occupied holds lock for 10s, then auto-releases
+  il.reset();
+  il.setOccupancy({ AT1: ['101M'] });
+  il.setRoute('1R-1T');
+  const cancelRes = il.cancelRouteBySignal('1R');
+  if (!cancelRes.ok || !cancelRes.pendingUnlock || il.signals['1R'] !== 'R') {
+    failures.push(`[approach-lock] AT1在線時の取消で接近鎖錠が動作しませんでした: ${JSON.stringify(cancelRes)}`);
+  }
+  // Conflicting route (4L-UP) must remain blocked while timer is active
+  if (il.checkRoute('4L-UP').ok) {
+    failures.push('[approach-lock] 接近鎖錠時素動作中に競合進路4L-UPが構成可能になってしまいました');
+  }
+  il.tickApproachLocks(5);
+  if (!il.activeRoutes['1R-1T']) {
+    failures.push('[approach-lock] 5秒経過時点で早すぎに解錠されました');
+  }
+  const unlocked = il.tickApproachLocks(6);
+  if (unlocked.length !== 1 || il.activeRoutes['1R-1T']) {
+    failures.push('[approach-lock] 10秒経過後に自動解錠されませんでした');
+  }
+
+  // 4d. Stage 5 shunting signal shows White ('W')
+  STATION.setStage('stage5');
+  il.reset();
+  const rs = il.setRoute('13R-HD1');
+  if (!rs.ok || il.signals['13R'] !== 'W') {
+    failures.push(`[shunt-aspect] Stage 5 入換信号機13RがW(白)になりませんでした: ${il.signals['13R']}`);
+  }
+
+  if (failures.length === 0) {
+    console.log('  PASS: 多現示（Y→G動的昇格・分岐Y・入換W）および接近鎖錠（10秒時素解錠）を確認');
+  }
+}
+
 if (failures.length > 0) {
   console.error('\n❌ テスト失敗:');
   for (const f of failures) {

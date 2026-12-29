@@ -165,6 +165,14 @@ window.Simulation = (function () {
       const dtClock = dtPlay * clockScale;
       this.simTime += dtClock;
 
+      const unlockedApproach = this.interlocking.tickApproachLocks(dtPlay);
+      if (unlockedApproach.length > 0) {
+        unlockedApproach.forEach((route) => {
+          SOUND.autoUnlock();
+          this.emitLog('info', `【接近鎖錠 解錠完了】進路「${route.name}」の時素解錠が完了しました。`);
+        });
+      }
+
       for (const tr of this.trains) {
         this.updateTrain(tr, dtPlay, dtClock);
       }

@@ -309,45 +309,85 @@ window.Renderer = (function () {
         g.appendChild(leader);
 
         const dirSign = sig.dir === 'R' ? 1 : -1;
+        const isShunt = sig.kind === 'shunt';
         // Mast line down to track
         g.appendChild(el('line', {
           x1: sig.x, y1: sig.y, x2: sig.x, y2: sig.y + 14,
-          stroke: '#d0e3e1', 'stroke-width': 2
+          stroke: isShunt ? '#b8b0d8' : '#d0e3e1', 'stroke-width': 2
         }));
-        // Signal head housing (black bakelite unit)
-        const box = el('rect', {
-          x: sig.x - 14, y: sig.y - 9.5, width: 28, height: 16, rx: 8,
-          fill: '#0f1415', stroke: '#c5dad8', 'stroke-width': 1.5
-        });
-        g.appendChild(box);
 
-        // Red & Green jewel lenses
-        const redLens = el('circle', {
-          cx: sig.x - 5.5 * dirSign, cy: sig.y - 1.5, r: 4.5,
-          fill: '#ff2a2a', filter: 'url(#glow-red)'
-        });
-        const greenLens = el('circle', {
-          cx: sig.x + 5.5 * dirSign, cy: sig.y - 1.5, r: 4.5,
-          fill: '#14261c'
-        });
-        g.appendChild(redLens);
-        g.appendChild(greenLens);
+        let box, redLens, yellowLens = null, greenLens = null, whiteLens = null, plate, sigLabel;
 
-        // Engraved Signal Nameplate (信号機名 銘板)
-        const badgeX = sig.dir === 'R' ? sig.x + 17 : sig.x - 41;
-        const plate = el('rect', {
-          x: badgeX, y: sig.y - 8, width: 24, height: 14, rx: 2,
-          fill: '#111819', stroke: '#9db6b3', 'stroke-width': 1
-        });
-        const sigLabel = el('text', {
-          x: badgeX + 12, y: sig.y + 2.5,
-          fill: '#f1f7f6', 'font-size': 10, 'font-weight': 800,
-          'font-family': 'var(--font-mono)', 'text-anchor': 'middle'
-        }, sig.id);
-        g.appendChild(plate);
-        g.appendChild(sigLabel);
+        if (isShunt) {
+          // Shunting Signal Head (入換信号機：角型筐体＋赤/白2灯)
+          box = el('rect', {
+            x: sig.x - 13, y: sig.y - 9.5, width: 26, height: 16, rx: 3,
+            fill: '#11131a', stroke: '#a78bfa', 'stroke-width': 1.5
+          });
+          g.appendChild(box);
 
-        this.signalNodes[sig.id] = { redLens, greenLens, box, leader, sigLabel, plate, def: sig };
+          redLens = el('circle', {
+            cx: sig.x - 5 * dirSign, cy: sig.y - 1.5, r: 4.1,
+            fill: '#ff2a2a', filter: 'url(#glow-red)'
+          });
+          whiteLens = el('circle', {
+            cx: sig.x + 5 * dirSign, cy: sig.y - 1.5, r: 4.1,
+            fill: '#23272e'
+          });
+          g.appendChild(redLens);
+          g.appendChild(whiteLens);
+
+          const badgeX = sig.dir === 'R' ? sig.x + 16 : sig.x - 42;
+          plate = el('rect', {
+            x: badgeX, y: sig.y - 8, width: 26, height: 14, rx: 2,
+            fill: '#161426', stroke: '#a78bfa', 'stroke-width': 1
+          });
+          sigLabel = el('text', {
+            x: badgeX + 13, y: sig.y + 2.5,
+            fill: '#e9d5ff', 'font-size': 9.5, 'font-weight': 800,
+            'font-family': 'var(--font-mono)', 'text-anchor': 'middle'
+          }, sig.id);
+          g.appendChild(plate);
+          g.appendChild(sigLabel);
+        } else {
+          // Main-line 3-Aspect Signal Head (本線信号機：赤・黄・青 3現示)
+          box = el('rect', {
+            x: sig.x - 17, y: sig.y - 9.5, width: 34, height: 16, rx: 8,
+            fill: '#0f1415', stroke: '#c5dad8', 'stroke-width': 1.5
+          });
+          g.appendChild(box);
+
+          redLens = el('circle', {
+            cx: sig.x - 10 * dirSign, cy: sig.y - 1.5, r: 3.9,
+            fill: '#ff2a2a', filter: 'url(#glow-red)'
+          });
+          yellowLens = el('circle', {
+            cx: sig.x, cy: sig.y - 1.5, r: 3.9,
+            fill: '#2b2410'
+          });
+          greenLens = el('circle', {
+            cx: sig.x + 10 * dirSign, cy: sig.y - 1.5, r: 3.9,
+            fill: '#14261c'
+          });
+          g.appendChild(redLens);
+          g.appendChild(yellowLens);
+          g.appendChild(greenLens);
+
+          const badgeX = sig.dir === 'R' ? sig.x + 20 : sig.x - 44;
+          plate = el('rect', {
+            x: badgeX, y: sig.y - 8, width: 24, height: 14, rx: 2,
+            fill: '#111819', stroke: '#9db6b3', 'stroke-width': 1
+          });
+          sigLabel = el('text', {
+            x: badgeX + 12, y: sig.y + 2.5,
+            fill: '#f1f7f6', 'font-size': 10, 'font-weight': 800,
+            'font-family': 'var(--font-mono)', 'text-anchor': 'middle'
+          }, sig.id);
+          g.appendChild(plate);
+          g.appendChild(sigLabel);
+        }
+
+        this.signalNodes[sig.id] = { redLens, yellowLens, greenLens, whiteLens, isShunt, box, leader, sigLabel, plate, def: sig };
         this.layers.signals.appendChild(g);
       });
 
@@ -517,21 +557,37 @@ window.Renderer = (function () {
         });
       }
 
-      // 3. Render Locked Routes (Glowing White Optical Bar — 進路開通・白線点灯; unlit while points are still throwing)
+      // 3. Render Locked Routes (Glowing White Optical Bar / Approach-Locking Amber Countdown)
       this.layers.locked.innerHTML = '';
+      const approachLockPills = [];
       Object.values(il.activeRoutes).forEach((ar) => {
         const isThrowing = routeClearingUntil[ar.route.id] && now < routeClearingUntil[ar.route.id];
         if (isThrowing) return;
         const pts = ar.route.polyline.map((p) => p.join(',')).join(' ');
-        this.layers.locked.appendChild(el('polyline', {
-          points: pts,
-          fill: 'none',
-          stroke: '#ffffff',
-          'stroke-width': 6.8,
-          'stroke-linecap': 'butt',
-          'stroke-linejoin': 'round',
-          filter: 'url(#glow-white)'
-        }));
+        if (ar.approachLockRemaining > 0) {
+          this.layers.locked.appendChild(el('polyline', {
+            points: pts,
+            fill: 'none',
+            stroke: '#fbbf24',
+            'stroke-width': 6.2,
+            'stroke-dasharray': '10 6',
+            'stroke-linecap': 'butt',
+            'stroke-linejoin': 'round',
+            filter: 'url(#glow-amber)'
+          }));
+          const mid = ar.route.polyline[Math.floor(ar.route.polyline.length / 2)] || ar.route.polyline[0];
+          approachLockPills.push({ x: mid[0], y: mid[1], sec: Math.ceil(ar.approachLockRemaining) });
+        } else {
+          this.layers.locked.appendChild(el('polyline', {
+            points: pts,
+            fill: 'none',
+            stroke: '#ffffff',
+            'stroke-width': 6.8,
+            'stroke-linecap': 'butt',
+            'stroke-linejoin': 'round',
+            filter: 'url(#glow-white)'
+          }));
+        }
       });
 
       // 4. Render Occupied Tracks (Glowing Red Optical Bar — 軌道在線・赤点灯)
@@ -573,31 +629,58 @@ window.Renderer = (function () {
         }
       });
 
-      // 5. Update Signal Aspects (Red / Green) & Highlighting
+      // 5. Update Signal Aspects (Main-line R/Y/G & Shunting R/W) & Highlighting
       Object.entries(this.signalNodes).forEach(([sigId, node]) => {
         const activeForSig = il.getActiveRouteForSignal(sigId);
         const isThrowing = activeForSig && routeClearingUntil[activeForSig.route.id] && now < routeClearingUntil[activeForSig.route.id];
         const aspect = isThrowing ? 'R' : (il.signals[sigId] || 'R');
         const isSelected = uiState.selectedSignal === sigId || uiState.hoverSignal === sigId;
 
-        if (aspect === 'G') {
+        if (node.isShunt) {
+          if (aspect === 'W') {
+            node.redLens.setAttribute('fill', '#2a1616');
+            node.redLens.removeAttribute('filter');
+            node.whiteLens.setAttribute('fill', '#ffffff');
+            node.whiteLens.setAttribute('filter', 'url(#glow-white)');
+          } else {
+            node.redLens.setAttribute('fill', '#ff2a2a');
+            node.redLens.setAttribute('filter', 'url(#glow-red)');
+            node.whiteLens.setAttribute('fill', '#23272e');
+            node.whiteLens.removeAttribute('filter');
+          }
+          const accent = isSelected ? '#fef08a' : aspect === 'W' ? '#ffffff' : '#a78bfa';
+          node.box.setAttribute('stroke', accent);
+          node.box.setAttribute('stroke-width', isSelected ? 2.4 : 1.5);
+          node.leader.setAttribute('stroke', isSelected ? '#fef08a' : aspect === 'W' ? '#f8fafc' : 'rgba(196, 181, 253, 0.55)');
+          node.plate.setAttribute('stroke', accent);
+          node.sigLabel.setAttribute('fill', isSelected ? '#fef08a' : aspect === 'W' ? '#ffffff' : '#e9d5ff');
+        } else {
+          // Reset all 3 lenses first
           node.redLens.setAttribute('fill', '#2a1616');
           node.redLens.removeAttribute('filter');
-          node.greenLens.setAttribute('fill', '#14e865');
-          node.greenLens.setAttribute('filter', 'url(#glow-green)');
-        } else {
-          node.redLens.setAttribute('fill', '#ff2a2a');
-          node.redLens.setAttribute('filter', 'url(#glow-red)');
+          node.yellowLens.setAttribute('fill', '#2b2410');
+          node.yellowLens.removeAttribute('filter');
           node.greenLens.setAttribute('fill', '#14261c');
           node.greenLens.removeAttribute('filter');
-        }
 
-        const borderColor = isSelected ? '#fef08a' : aspect === 'G' ? '#4ade80' : '#c5dad8';
-        node.box.setAttribute('stroke', borderColor);
-        node.box.setAttribute('stroke-width', isSelected ? 2.4 : 1.5);
-        node.leader.setAttribute('stroke', isSelected ? '#fef08a' : aspect === 'G' ? '#4ade80' : 'rgba(220, 238, 236, 0.55)');
-        node.plate.setAttribute('stroke', isSelected ? '#fef08a' : aspect === 'G' ? '#4ade80' : '#9db6b3');
-        node.sigLabel.setAttribute('fill', isSelected ? '#fef08a' : aspect === 'G' ? '#86efac' : '#f1f7f6');
+          if (aspect === 'G') {
+            node.greenLens.setAttribute('fill', '#14e865');
+            node.greenLens.setAttribute('filter', 'url(#glow-green)');
+          } else if (aspect === 'Y') {
+            node.yellowLens.setAttribute('fill', '#ffbe0b');
+            node.yellowLens.setAttribute('filter', 'url(#glow-amber)');
+          } else {
+            node.redLens.setAttribute('fill', '#ff2a2a');
+            node.redLens.setAttribute('filter', 'url(#glow-red)');
+          }
+
+          const accent = isSelected ? '#fef08a' : aspect === 'G' ? '#4ade80' : aspect === 'Y' ? '#fbbf24' : '#c5dad8';
+          node.box.setAttribute('stroke', accent);
+          node.box.setAttribute('stroke-width', isSelected ? 2.4 : 1.5);
+          node.leader.setAttribute('stroke', isSelected ? '#fef08a' : aspect === 'G' ? '#4ade80' : aspect === 'Y' ? '#fbbf24' : 'rgba(220, 238, 236, 0.55)');
+          node.plate.setAttribute('stroke', isSelected ? '#fef08a' : aspect === 'G' ? '#4ade80' : aspect === 'Y' ? '#fbbf24' : '#9db6b3');
+          node.sigLabel.setAttribute('fill', isSelected ? '#fef08a' : aspect === 'G' ? '#86efac' : aspect === 'Y' ? '#fde047' : '#f1f7f6');
+        }
       });
 
       // 6. Update Entrance & Exit Button States
@@ -691,7 +774,7 @@ window.Renderer = (function () {
         } else if (tr.state === 'held_home') {
           badge = curLeg.isShuntReverse ? '入換待' : '場内停止';
           badgeColor = curLeg.isShuntReverse ? '#38bdf8' : '#ff5252';
-        } else if (tr.state === 'approaching' && !curLeg.isShuntReverse && curLeg.homeSignal && tr.progress >= 0.35 && il.signals[curLeg.homeSignal] !== 'G') {
+        } else if (tr.state === 'approaching' && !curLeg.isShuntReverse && curLeg.homeSignal && tr.progress >= 0.35 && il.signals[curLeg.homeSignal] === 'R') {
           badge = `${curLeg.homeSignal}未開通`;
           badgeColor = '#fb923c';
         } else if (tr.state === 'ready_depart') {
@@ -721,6 +804,21 @@ window.Renderer = (function () {
         }
 
         this.layers.trains.appendChild(g);
+      });
+
+      // Render Approach-Locking countdown pills above signals so they are never occluded
+      approachLockPills.forEach((pill) => {
+        const pillG = el('g');
+        pillG.appendChild(el('rect', {
+          x: pill.x - 46, y: pill.y + 8, width: 92, height: 17, rx: 3,
+          fill: '#451a03', stroke: '#fbbf24', 'stroke-width': 1.2
+        }));
+        pillG.appendChild(el('text', {
+          x: pill.x, y: pill.y + 19.5,
+          fill: '#fef08a', 'font-size': 9.5, 'font-weight': 800,
+          'font-family': 'var(--font-mono)', 'text-anchor': 'middle'
+        }, `⏱接近鎖錠 ${pill.sec}s`));
+        this.layers.trains.appendChild(pillG);
       });
     }
   }

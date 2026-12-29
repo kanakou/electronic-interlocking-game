@@ -137,7 +137,7 @@
     return !(until && performance.now() < until);
   };
 
-  function recordTurnoutTransitions(prevTurnouts, routeId) {
+  function recordTurnoutTransitions(prevTurnouts, routeId, onDone) {
     const now = performance.now();
     const moved = [];
     Object.keys(interlocking.turnouts).forEach((toId) => {
@@ -157,12 +157,13 @@
       SOUND.turnoutMove(TURNOUT_MOVE_MS / 1000);
       if (routeId) {
         uiState.routeClearingUntil[routeId] = now + TURNOUT_MOVE_MS;
-        setTimeout(() => {
-          if (interlocking.activeRoutes[routeId]) {
-            SOUND.routeSet();
-          }
-        }, TURNOUT_MOVE_MS);
       }
+      setTimeout(() => {
+        if (routeId && interlocking.activeRoutes[routeId]) {
+          SOUND.routeSet();
+        }
+        if (typeof onDone === 'function') onDone();
+      }, TURNOUT_MOVE_MS);
     } else if (routeId) {
       SOUND.routeSet();
     }
@@ -363,8 +364,13 @@
         const res = interlocking.cancelRouteBySignal(activeSig);
         if (res.ok) {
           SOUND.knobTurn();
-          setStatusMessage('warn', 'てこ復位', `${activeSig}てこを定位（N）へ戻し、進路「${res.route.name}」を取り消しました。`);
-          addLog(TIMETABLE.formatClock(sim.simTime), 'warn', `【てこ復位】${activeSig}を定位に戻し、${res.route.name}を取り消しました。`);
+          if (res.pendingUnlock) {
+            setStatusMessage('warn', '接近鎖錠', `${activeSig}を停止（赤）に戻しました。接近列車があるため接近鎖錠が働き、${res.duration}秒後に自動解錠されます。`);
+            addLog(TIMETABLE.formatClock(sim.simTime), 'warn', `【接近鎖錠】${activeSig}復位・停止現示。時素解錠中（${res.duration}秒）。`);
+          } else {
+            setStatusMessage('warn', 'てこ復位', `${activeSig}てこを定位（N）へ戻し、進路「${res.route.name}」を取り消しました。`);
+            addLog(TIMETABLE.formatClock(sim.simTime), 'warn', `【てこ復位】${activeSig}を定位に戻し、${res.route.name}を取り消しました。`);
+          }
         } else {
           SOUND.lockedError();
           sim.recordLockError();
@@ -420,8 +426,9 @@
         SOUND.knobTurn();
         recordTurnoutTransitions(prevTurnouts, route.id);
         uiState.selectedSignal = null;
-        setStatusMessage('ok', '信号反位・進行', `${sigId}てこを反位にし、構成済み進路「${route.name}」が開通しました（${sigId} 進行・青）。`);
-        addLog(TIMETABLE.formatClock(sim.simTime), 'ok', `【てこ反位】${sigId}を反位にし、${route.name}を開通（${sigId} 進行）。`);
+        const aspectLabel = result.aspect === 'G' ? '進行（青）' : result.aspect === 'Y' ? '注意（黄）' : '入換進行（白）';
+        setStatusMessage('ok', '信号反位', `${sigId}てこを反位にし、構成済み進路「${route.name}」が開通しました（${sigId} ${aspectLabel}）。`);
+        addLog(TIMETABLE.formatClock(sim.simTime), 'ok', `【てこ反位】${sigId}を反位にし、${route.name}を開通（${sigId} ${aspectLabel}）。`);
       } else {
         SOUND.lockedError();
         sim.recordLockError();
@@ -443,8 +450,12 @@
     const res = interlocking.toggleTurnoutManual(turnoutId);
     if (res.ok) {
       SOUND.knobTurn();
-      recordTurnoutTransitions(prevTurnouts, null);
       const posLabel = res.pos === 'N' ? '定位（N）' : '反位（R）';
+      recordTurnoutTransitions(prevTurnouts, null, () => {
+        if (dom.msgTag.textContent === '単独転換') {
+          setStatusMessage('info', '単独転換完了', `${res.turnout.name}が${posLabel}に転換・鎖錠されました。`);
+        }
+      });
       setStatusMessage('info', '単独転換', `${res.turnout.name}を${posLabel}へ転換中…`);
       addLog(TIMETABLE.formatClock(sim.simTime), 'info', `【転てつ器単独操作】${res.turnout.name}を${posLabel}に転換。`);
     } else {
@@ -484,10 +495,14 @@
       node.unit.classList.toggle('is-active', !!(activeL || activeR));
 
       if (node.lampL) {
-        node.lampL.className = 'knob-jewel' + (clearingL ? ' lit-amber' : activeL ? (interlocking.signals[lvr.leftSig] === 'G' ? ' lit-green' : ' lit-white') : selL ? ' lit-amber' : '');
+        const sigL = interlocking.signals[lvr.leftSig];
+        const appLockL = activeL && activeL.approachLockRemaining > 0;
+        node.lampL.className = 'knob-jewel' + (clearingL || appLockL ? ' lit-amber' : activeL ? (sigL === 'G' ? ' lit-green' : sigL === 'Y' ? ' lit-amber' : ' lit-white') : selL ? ' lit-amber' : '');
       }
       if (node.lampR) {
-        node.lampR.className = 'knob-jewel' + (clearingR ? ' lit-amber' : activeR ? (interlocking.signals[lvr.rightSig] === 'G' ? ' lit-green' : ' lit-white') : selR ? ' lit-amber' : '');
+        const sigR = interlocking.signals[lvr.rightSig];
+        const appLockR = activeR && activeR.approachLockRemaining > 0;
+        node.lampR.className = 'knob-jewel' + (clearingR || appLockR ? ' lit-amber' : activeR ? (sigR === 'G' ? ' lit-green' : sigR === 'Y' ? ' lit-amber' : ' lit-white') : selR ? ' lit-amber' : '');
       }
       node.lampN.className = 'knob-jewel' + (pos === 'N' ? ' lit-white' : '');
 
@@ -522,8 +537,13 @@
       const res = interlocking.cancelRouteBySignal(signalId);
       if (res.ok) {
         SOUND.routeCancel();
-        setStatusMessage('warn', '進路取消', `進路「${res.route.name}」を取り消しました（取消モード継続中：Escまたはボタン再押下で解除）。`);
-        addLog(TIMETABLE.formatClock(sim.simTime), 'warn', `【進路取消】${res.route.name}を取り消しました。`);
+        if (res.pendingUnlock) {
+          setStatusMessage('warn', '接近鎖錠', `${signalId}を赤（停止）に戻しました。接近列車があるため接近鎖錠が働き、${res.duration}秒後に自動解錠されます。`);
+          addLog(TIMETABLE.formatClock(sim.simTime), 'warn', `【接近鎖錠】${res.route.name}の信号を停止現示へ変更。時素解錠中（${res.duration}秒）。`);
+        } else {
+          setStatusMessage('warn', '進路取消', `進路「${res.route.name}」を取り消しました（取消モード継続中：Escまたはボタン再押下で解除）。`);
+          addLog(TIMETABLE.formatClock(sim.simTime), 'warn', `【進路取消】${res.route.name}を取り消しました。`);
+        }
       } else {
         SOUND.lockedError();
         sim.recordLockError();
@@ -588,14 +608,19 @@
     const prevTurnouts = { ...interlocking.turnouts };
     const result = interlocking.setRoute(route.id);
     if (result.ok) {
-      const moved = recordTurnoutTransitions(prevTurnouts, route.id);
+      const aspectLabel = result.aspect === 'G' ? '進行（青）' : result.aspect === 'Y' ? '注意（黄）' : '入換進行（白）';
+      const moved = recordTurnoutTransitions(prevTurnouts, route.id, () => {
+        if (interlocking.activeRoutes[route.id] && dom.msgTag.textContent === '転てつ器転換中') {
+          setStatusMessage('ok', '進路開通', `進路「${route.name}」が開通しました。白線点灯・${route.signal} ${aspectLabel}。`);
+        }
+      });
       uiState.selectedSignal = null;
       if (moved.length > 0) {
-        setStatusMessage('ok', '転てつ器転換中', `転てつ器（${moved.map((id) => `${id}号`).join('・')}）転換中… 鎖錠完了後に「${route.name}」が進行（青）になります。`);
+        setStatusMessage('ok', '転てつ器転換中', `転てつ器（${moved.map((id) => `${id}号`).join('・')}）転換中… 鎖錠完了後に「${route.name}」が${aspectLabel}になります。`);
       } else {
-        setStatusMessage('ok', '進路開通', `進路「${route.name}」を構成しました。白線点灯・${route.signal}進行（青）。`);
+        setStatusMessage('ok', '進路開通', `進路「${route.name}」を構成しました。白線点灯・${route.signal} ${aspectLabel}。`);
       }
-      addLog(TIMETABLE.formatClock(sim.simTime), 'ok', `【進路構成】${route.name}を開通（${route.signal} 進行）。`);
+      addLog(TIMETABLE.formatClock(sim.simTime), 'ok', `【進路構成】${route.name}を開通（${route.signal} ${aspectLabel}）。`);
     } else {
       SOUND.lockedError();
       sim.recordLockError();
@@ -626,7 +651,7 @@
     if (tr.state !== 'approaching') return false;
     const leg = sim.getCurrentLeg(tr);
     if (!leg || leg.isShuntReverse || !leg.homeSignal) return false;
-    return tr.progress >= 0.35 && interlocking.signals[leg.homeSignal] !== 'G';
+    return tr.progress >= 0.35 && interlocking.signals[leg.homeSignal] === 'R';
   }
 
   function getMostUrgentTrainId() {
@@ -645,7 +670,7 @@
         score = 75 + tr.progress * 22;
       } else if (tr.state === 'ready_depart') {
         const depSig = STATION.getDepartureSignalFor(tr.assignedTrack, tr.dir);
-        const depCleared = depSig && interlocking.signals[depSig.id] === 'G';
+        const depCleared = depSig && interlocking.signals[depSig.id] !== 'R';
         if (!depCleared) {
           const latePlaySec = Math.max(0, (sim.simTime - leg.depTime) / scale);
           score = 62 + Math.min(35, latePlaySec * 1.5);

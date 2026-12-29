@@ -967,6 +967,8 @@ html, body {
 }
 
 .dot-green { background: var(--sig-green); box-shadow: 0 0 5px var(--sig-green); }
+.dot-yellow { background: #ffbe0b; box-shadow: 0 0 5px #ffbe0b; }
+.dot-white-sig { background: #ffffff; box-shadow: 0 0 5px #ffffff; }
 .dot-red { background: var(--sig-red); box-shadow: 0 0 5px var(--sig-red); }
 
 .btn-swatch {

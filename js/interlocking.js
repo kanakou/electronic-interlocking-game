@@ -154,6 +154,34 @@ window.Interlocking = (function () {
       return { ok: true };
     }
 
+    syncSignalAspects() {
+      Object.keys(STATION.SIGNALS).forEach((sigId) => {
+        const active = this.getActiveRouteForSignal(sigId);
+        if (!active || !active.signalCleared) {
+          this.signals[sigId] = 'R';
+          return;
+        }
+        const sig = STATION.SIGNALS[sigId];
+        const route = active.route;
+        // Shunting signal -> White proceed ('W')
+        if ((sig && sig.kind === 'shunt') || route.kind === 'shunt') {
+          this.signals[sigId] = 'W';
+          return;
+        }
+        const hasDiverging = Object.values(route.turnouts || {}).some((pos) => pos === 'R');
+        if (route.kind === 'home') {
+          const depSig = STATION.getDepartureSignalFor(route.destTrack, route.dir);
+          const depActive = depSig ? this.getActiveRouteForSignal(depSig.id) : null;
+          const depCleared = !!(depActive && depActive.signalCleared);
+          // Straight-through with cleared departure ahead -> Green ('G'), else Caution Yellow ('Y')
+          this.signals[sigId] = (!hasDiverging && depCleared) ? 'G' : 'Y';
+          return;
+        }
+        // Departure signal: straight -> Green ('G'), diverging turnout -> Yellow ('Y')
+        this.signals[sigId] = hasDiverging ? 'Y' : 'G';
+      });
+    }
+
     setRoute(routeId) {
       const check = this.checkRoute(routeId);
       if (!check.ok) return check;
@@ -166,17 +194,25 @@ window.Interlocking = (function () {
       this.activeRoutes[routeId] = {
         route,
         signalCleared: true,
-        trainEnteredThroat: false
+        trainEnteredThroat: false,
+        approachLockRemaining: 0
       };
-      this.signals[route.signal] = 'G';
+      this.syncSignalAspects();
 
-      return { ok: true, route };
+      return { ok: true, route, aspect: this.signals[route.signal] };
     }
 
     cancelRouteBySignal(signalId) {
       const active = this.getActiveRouteForSignal(signalId);
       if (!active) {
         return { ok: false, reason: `${signalId}には現在開通中の進路がありません。` };
+      }
+      if (active.approachLockRemaining > 0) {
+        return {
+          ok: false,
+          reason: `【接近鎖錠 時素動作中】${active.route.name}は接近鎖錠中です（解錠まであと ${Math.ceil(active.approachLockRemaining)}秒）。`,
+          conflictTrack: active.route.throatTrack
+        };
       }
       if (this.isTrackOccupied(active.route.throatTrack) || active.trainEnteredThroat) {
         return {
@@ -185,9 +221,41 @@ window.Interlocking = (function () {
           conflictTrack: active.route.throatTrack
         };
       }
+
+      // Approach Locking (接近鎖錠・時素解錠): if a train is occupying the approach track of a home route,
+      // immediately drop signal to Red but hold route lock for timer!
+      const isApproaching = active.route.kind === 'home' && this.isTrackOccupied(active.route.fromTrack);
+      if (isApproaching) {
+        const sig = STATION.SIGNALS[signalId];
+        const duration = (sig && sig.kind === 'shunt') ? 5 : 10;
+        active.signalCleared = false;
+        active.approachLockRemaining = duration;
+        this.syncSignalAspects();
+        return { ok: true, pendingUnlock: true, duration, route: active.route };
+      }
+
       delete this.activeRoutes[active.route.id];
-      this.signals[signalId] = 'R';
-      return { ok: true, route: active.route };
+      this.syncSignalAspects();
+      return { ok: true, pendingUnlock: false, route: active.route };
+    }
+
+    tickApproachLocks(dtPlay) {
+      if (!dtPlay || dtPlay <= 0) return [];
+      const unlocked = [];
+      Object.entries(this.activeRoutes).forEach(([routeId, active]) => {
+        if (active.approachLockRemaining > 0) {
+          active.approachLockRemaining -= dtPlay;
+          if (active.approachLockRemaining <= 0) {
+            active.approachLockRemaining = 0;
+            delete this.activeRoutes[routeId];
+            unlocked.push(active.route);
+          }
+        }
+      });
+      if (unlocked.length > 0) {
+        this.syncSignalAspects();
+      }
+      return unlocked;
     }
 
     onTrainPassSignal(routeId) {
@@ -195,14 +263,14 @@ window.Interlocking = (function () {
       if (!active) return;
       active.signalCleared = false;
       active.trainEnteredThroat = true;
-      this.signals[active.route.signal] = 'R';
+      this.syncSignalAspects();
     }
 
     releaseRoute(routeId) {
       const active = this.activeRoutes[routeId];
       if (!active) return null;
       delete this.activeRoutes[active.route.id];
-      this.signals[active.route.signal] = 'R';
+      this.syncSignalAspects();
       return active.route;
     }
 
