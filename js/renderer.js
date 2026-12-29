@@ -678,10 +678,11 @@ window.Renderer = (function () {
           badge = curLeg.expectedNextBlock === 'HD1' ? '入換待' : '発車待ち';
           badgeColor = '#fde047';
         } else if (tr.state === 'stopped') {
-          const rem = Math.max(0, Math.ceil(curLeg.depTime - sim.simTime));
-          const prefix = curLeg.startParked ? '出庫 ' : '発 ';
+          const targetDep = typeof curLeg.effectiveDepTime === 'number' ? curLeg.effectiveDepTime : curLeg.depTime;
+          const rem = Math.max(0, Math.ceil(targetDep - sim.simTime));
+          const prefix = curLeg.startParked ? '出庫 ' : (tr.turnbackActive ? '折返 ' : '発 ');
           badge = `${prefix}${TIMETABLE.formatWait(rem)}`;
-          badgeColor = '#8ce6de';
+          badgeColor = (tr.turnbackActive && curLeg.turnbackPropagatedDelay > 0) ? '#fb923c' : '#8ce6de';
         } else if (curLeg.isPass) {
           badge = '通過';
           badgeColor = '#ff8585';

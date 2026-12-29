@@ -139,24 +139,32 @@ window.TIMETABLE = (function () {
     };
   }
 
-  // ===== Stage 3 Builder (Double-Track Terminal: 桜町ターミナル, 1-Hour High-Density) =====
+  // ===== Stage 3 Builder (Double-Track Terminal: 桜町ターミナル, 1-Hour High-Density + Turnback) =====
   function makeStage3Train(startSec, cfg) {
     const spd = speedFor(cfg.type);
     const isDown = cfg.dir === 'R';
     const spawnTime = startSec + min(cfg.spawnMin);
     const isPass = !!cfg.isPass;
-    const dwell = isPass ? 0 : min(cfg.dwellMin ?? 2);
+    const tb = cfg.turnback || null;
+    const dwell = isPass ? 0 : min(cfg.dwellMin ?? (tb ? 5 : 2));
     const arrTime = spawnTime + Math.round(285 / spd);
     const depTime = isPass ? arrTime + Math.round(60 / spd) : arrTime + dwell;
 
-    const defaultHint = cfg.type === '貨物'
-      ? '貨物側線(5番)'
-      : isDown
-        ? (isPass ? '1番通過' : (cfg.preferWait ? '2番待避' : '1・2番線'))
-        : (isPass ? '4番通過' : (cfg.preferWait ? '3番待避' : '3・4番線'));
+    const defaultHint = tb
+      ? `2番折返 → ${tb.nextId} (${tb.nextDir === 'L' ? '西上り' : '東下り'})`
+      : cfg.type === '貨物'
+        ? '貨物側線(5番)'
+        : isDown
+          ? (isPass ? '1番通過' : (cfg.preferWait ? '2番待避' : '1・2番線'))
+          : (isPass ? '4番通過' : (cfg.preferWait ? '3番待避' : '3・4番線'));
+
+    const exitDir = tb ? tb.nextDir : cfg.dir;
+    const exitThroat = exitDir === 'R' ? '12T' : '13T';
+    const nextBlock = exitDir === 'R' ? 'AT2D' : 'AT1U';
 
     return {
       id: cfg.id,
+      originId: cfg.id,
       type: cfg.type,
       typeClass: cfg.typeClass,
       dir: cfg.dir,
@@ -164,21 +172,34 @@ window.TIMETABLE = (function () {
       speedMult: spd,
       trackHint: cfg.trackHint || defaultHint,
       col4Text: isPass ? '通過' : formatHHMM(arrTime),
-      col5Text: formatHHMM(depTime),
+      col5Text: tb ? `折返 ${formatHHMM(depTime)}` : formatHHMM(depTime),
       legs: [{
         station: 'sakura',
         stationName: '桜町',
+        dir: cfg.dir,
         approachTrack: isDown ? 'AT1D' : 'AT2U',
         homeSignal: isDown ? '1R' : '2L',
         enterThroat: isDown ? '11T' : '14T',
-        exitThroat: isDown ? '12T' : '13T',
-        nextBlock: isDown ? 'AT2D' : 'AT1U',
+        exitThroat,
+        nextBlock,
+        expectedNextBlock: nextBlock,
         arrTime,
         depTime,
+        effectiveDepTime: depTime,
         dwell,
         minDwell: isPass ? 0 : Math.min(dwell, 60),
         isPass,
-        trackRule: cfg.trackRule || (cfg.type === '貨物' ? 'freight5' : 'platform')
+        trackRule: cfg.trackRule || (tb ? 'turnback2' : (cfg.type === '貨物' ? 'freight5' : 'platform')),
+        turnback: tb ? {
+          nextId: tb.nextId,
+          nextType: tb.nextType || cfg.type,
+          nextTypeClass: tb.nextTypeClass || cfg.typeClass,
+          nextDir: tb.nextDir,
+          minTurnbackSec: min(tb.minTurnbackMin ?? 3),
+          requiredTrack: tb.requiredTrack || '2T',
+          fallbackDir: cfg.dir,
+          fallbackNextBlock: isDown ? 'AT2D' : 'AT1U'
+        } : null
       }]
     };
   }
@@ -651,7 +672,12 @@ window.TIMETABLE = (function () {
         build() {
           const s = this.startSec;
           return [
-            makeStage3Train(s, { id: '711M', type: '普通', typeClass: 'local', dir: 'R', spawnMin: 1, dwellMin: 8, preferWait: true }),
+            // 折り返し運用: 下り普通 711M が2番線到着 → 同一編成で折り返し上り普通 718M として西方面へ出発！
+            // （711Mの到着が遅れると最低折り返し整備時間4分が後ろへズレ、718Mの発車へ波及！）
+            makeStage3Train(s, {
+              id: '711M', type: '普通', typeClass: 'local', dir: 'R', spawnMin: 1, dwellMin: 5,
+              turnback: { nextId: '718M', nextDir: 'L', minTurnbackMin: 4, requiredTrack: '2T' }
+            }),
             makeStage3Train(s, { id: '712M', type: '普通', typeClass: 'local', dir: 'L', spawnMin: 2, dwellMin: 8, preferWait: true }),
             makeStage3Train(s, { id: '3001M', type: '特急', typeClass: 'express', dir: 'R', spawnMin: 7, isPass: true }),
             makeStage3Train(s, { id: '3002M', type: '特急', typeClass: 'express', dir: 'L', spawnMin: 8.5, isPass: true }),
@@ -1063,6 +1089,12 @@ window.TIMETABLE = (function () {
         col5Text: endDepot ? `入庫 ${fmt(lastLeg.depTime)}` : fmt(lastLeg.depTime)
       };
     }
+    if (firstLeg.turnback) {
+      return {
+        col4Text: fmt(firstLeg.arrTime),
+        col5Text: `折返 ${fmt(firstLeg.depTime)}`
+      };
+    }
     return { col4Text: firstLeg.isPass ? '通過' : fmt(firstLeg.arrTime), col5Text: fmt(firstLeg.depTime) };
   }
 
@@ -1081,13 +1113,21 @@ window.TIMETABLE = (function () {
     const scaleDur = (d) => Math.round(d * ratio);
 
     const trains = rawTrains.map((tr) => {
-      const legs = tr.legs.map((lg) => ({
-        ...lg,
-        arrTime: scaleTime(lg.arrTime),
-        depTime: scaleTime(lg.depTime),
-        dwell: scaleDur(lg.dwell),
-        minDwell: scaleDur(lg.minDwell)
-      }));
+      const legs = tr.legs.map((lg) => {
+        const scaledDep = scaleTime(lg.depTime);
+        return {
+          ...lg,
+          arrTime: scaleTime(lg.arrTime),
+          depTime: scaledDep,
+          effectiveDepTime: scaledDep,
+          dwell: scaleDur(lg.dwell),
+          minDwell: scaleDur(lg.minDwell),
+          turnback: lg.turnback ? {
+            ...lg.turnback,
+            minTurnbackSec: Math.max(4, scaleDur(lg.turnback.minTurnbackSec))
+          } : null
+        };
+      });
       const scaled = { ...tr, spawnTime: scaleTime(tr.spawnTime), legs };
       const cols = formatTrainColumns(stageId, scaled, targetScale);
       return { ...scaled, ...cols };

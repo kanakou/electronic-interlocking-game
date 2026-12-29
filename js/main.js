@@ -596,7 +596,16 @@
         return { text: `${tObj.shortName} 進入中`, cls: 'st-entering' };
       }
       case 'stopped': {
-        const rem = Math.max(0, Math.ceil(leg.depTime - sim.simTime));
+        const targetDep = typeof leg.effectiveDepTime === 'number' ? leg.effectiveDepTime : leg.depTime;
+        const rem = Math.max(0, Math.ceil(targetDep - sim.simTime));
+        if (tr.turnbackActive) {
+          const prop = leg.turnbackPropagatedDelay || 0;
+          const delayNote = prop >= (sim.clockScale === 1 ? 3 : 30) ? ` 遅延波及+${TIMETABLE.formatWait(prop)}` : '';
+          return {
+            text: `${STATION.TRACKS[tr.assignedTrack].shortName} 折返整備 (${TIMETABLE.formatWait(rem)})${delayNote}`,
+            cls: delayNote ? 'st-prewarn' : 'st-stopped'
+          };
+        }
         const label = leg.startParked ? '留置・出庫待機' : '停車';
         return { text: `${STATION.TRACKS[tr.assignedTrack].shortName} ${label} (${TIMETABLE.formatWait(rem)})`, cls: 'st-stopped' };
       }
@@ -606,6 +615,9 @@
         const tName = STATION.TRACKS[tr.assignedTrack].shortName;
         const depSig = STATION.getDepartureSignalFor(tr.assignedTrack, tr.dir);
         const sigStr = depSig ? depSig.id : '';
+        if (tr.turnbackActive) {
+          return { text: `${tName} 折返発車待（次:${sigStr}→◀上り発）${suffix}`, cls: 'st-ready' };
+        }
         if (leg.startParked) {
           const destExit = leg.expectedNextBlock === 'HD1' ? '引上線着▶' : (leg.expectedNextBlock === 'S2T' ? '桜2着' : '楓2着');
           return { text: `${tName} 出庫待ち（次:${sigStr}→${destExit}）${suffix}`, cls: 'st-ready' };
@@ -710,9 +722,14 @@
         (tr.state === 'held_home' || isPrewarningHomeRed(tr) || (tr.state === 'ready_depart' && sim.simTime > leg.depTime + 5)) ? 'row-alert' :
         tr.state !== 'scheduled' ? 'row-active' : '';
       const priBadge = isUrgent ? '<span class="priority-badge">⚡優先</span>' : '';
+      const tbInfo = leg.turnback
+        ? (tr.turnbackActive
+            ? `<span class="turnback-tag">←${tr.originId}折返</span>`
+            : `<span class="turnback-tag">↩${leg.turnback.nextId}</span>`)
+        : '';
 
       return `<tr class="${rowCls}">
-        <td><strong>${tr.id}</strong>${priBadge}</td>
+        <td><strong>${tr.id}</strong>${tbInfo}${priBadge}</td>
         <td><span class="train-type-pill type-${tr.typeClass}">${tr.type}</span></td>
         <td><span class="dir-tag ${dirCls}">${dirText}</span></td>
         <td>${tr.col4Text}</td>

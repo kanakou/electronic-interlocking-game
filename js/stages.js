@@ -419,11 +419,11 @@ window.STAGES = (function () {
         [240, 356], [420, 268], [420, 356], [420, 410], [900, 268], [900, 356], [900, 410], [1080, 356]
       ]
     },
-    leverDesk: {
+      leverDesk: {
       signalLevers: [
         { id: 'LVR-1R', title: '1R', sub: '下り場内', leftSig: null, rightSig: '1R' },
         { id: 'LVR-3R', title: '3R', sub: '1番下り発', leftSig: null, rightSig: '3R' },
-        { id: 'LVR-5R', title: '5R', sub: '2番下り発', leftSig: null, rightSig: '5R' },
+        { id: 'LVR-2T', title: '7L / 5R', sub: '2番折返', leftSig: '7L', rightSig: '5R' },
         { id: 'LVR-2L', title: '2L', sub: '上り場内', leftSig: '2L', rightSig: null },
         { id: 'LVR-6L', title: '6L', sub: '3番上り発', leftSig: '6L', rightSig: null },
         { id: 'LVR-4L', title: '4L', sub: '4番上り発', leftSig: '4L', rightSig: null },
@@ -431,7 +431,7 @@ window.STAGES = (function () {
       ],
       turnoutKnobs: [
         { id: '11', sub: '下り西' }, { id: '12', sub: '下り東' },
-        { id: '13', sub: '上り西本' }, { id: '15', sub: '上り西側' },
+        { id: '13', sub: '上り西本' }, { id: '17', sub: '西折返' }, { id: '15', sub: '上り西側' },
         { id: '14', sub: '上り東本' }, { id: '16', sub: '上り東側' }
       ]
     },
@@ -447,7 +447,7 @@ window.STAGES = (function () {
         ], labelPos: { x: 304, y: 94 }
       },
       '1T': { id: '1T', name: '1番線・下り本線（1T）', shortName: '1番(下本)', isPlatform: true, segments: [{ x1: 420, y1: 114, x2: 900, y2: 114 }], labelPos: { x: 515, y: 100 } },
-      '2T': { id: '2T', name: '2番線・下り待避（2T）', shortName: '2番(下待)', isPlatform: true, segments: [{ x1: 420, y1: 212, x2: 900, y2: 212 }], labelPos: { x: 515, y: 230 } },
+      '2T': { id: '2T', name: '2番線・下り待避/折返（2T）', shortName: '2番(折返)', isPlatform: true, segments: [{ x1: 420, y1: 212, x2: 900, y2: 212 }], labelPos: { x: 515, y: 230 } },
       '12T': {
         id: '12T', name: '下り東転てつ器区間（12T）', shortName: '12T', isThroat: true,
         segments: [
@@ -464,8 +464,10 @@ window.STAGES = (function () {
         id: '13T', name: '上り西転てつ器区間（13T）', shortName: '13T', isThroat: true,
         segments: [
           { x1: 240, y1: 356, x2: 420, y2: 356, branch: '4T' },
-          { x1: 290, y1: 356, x2: 355, y2: 268, branch: '3T' },
+          { x1: 290, y1: 356, x2: 355, y2: 268, branch: '23T' },
           { x1: 355, y1: 268, x2: 420, y2: 268, branch: '3T' },
+          { x1: 355, y1: 268, x2: 392, y2: 212, branch: '2T' },
+          { x1: 392, y1: 212, x2: 420, y2: 212, branch: '2T' },
           { x1: 325, y1: 356, x2: 375, y2: 410, branch: '5T' },
           { x1: 375, y1: 410, x2: 420, y2: 410, branch: '5T' }
         ], labelPos: { x: 278, y: 334 }
@@ -489,6 +491,7 @@ window.STAGES = (function () {
       '11': { id: '11', name: '11号転てつ器', track: '11T', x: 290, y: 114, normalEnd: { x: 316, y: 114 }, reverseEnd: { x: 308, y: 138 }, labelPos: { x: 282, y: 136 } },
       '12': { id: '12', name: '12号転てつ器', track: '12T', x: 1030, y: 114, normalEnd: { x: 1004, y: 114 }, reverseEnd: { x: 1012, y: 138 }, labelPos: { x: 1038, y: 136 } },
       '13': { id: '13', name: '13号転てつ器', track: '13T', x: 290, y: 356, normalEnd: { x: 316, y: 356 }, reverseEnd: { x: 308, y: 332 }, labelPos: { x: 282, y: 378 } },
+      '17': { id: '17', name: '17号折返転てつ器', track: '13T', x: 355, y: 268, normalEnd: { x: 381, y: 268 }, reverseEnd: { x: 370, y: 244 }, labelPos: { x: 342, y: 288 } },
       '15': { id: '15', name: '15号転てつ器', track: '13T', x: 325, y: 356, normalEnd: { x: 351, y: 356 }, reverseEnd: { x: 344, y: 376 }, labelPos: { x: 326, y: 392 } },
       '14': { id: '14', name: '14号転てつ器', track: '14T', x: 1030, y: 356, normalEnd: { x: 1004, y: 356 }, reverseEnd: { x: 1012, y: 332 }, labelPos: { x: 1038, y: 378 } },
       '16': { id: '16', name: '16号転てつ器', track: '14T', x: 995, y: 356, normalEnd: { x: 969, y: 356 }, reverseEnd: { x: 976, y: 376 }, labelPos: { x: 994, y: 392 } }
@@ -497,6 +500,7 @@ window.STAGES = (function () {
       '1R': { id: '1R', name: '1R 下り場内', shortRole: '下り場内', kind: 'home', dir: 'R', track: 'AT1D', x: 232, y: 95, btnPos: { x: 204, y: 60 }, btnLabel: '1R▶' },
       '3R': { id: '3R', name: '3R 1番下り出発', shortRole: '1番下発', kind: 'departure', dir: 'R', track: '1T', x: 874, y: 96, btnPos: { x: 896, y: 62 }, btnLabel: '3R▶' },
       '5R': { id: '5R', name: '5R 2番下り出発', shortRole: '2番下発', kind: 'departure', dir: 'R', track: '2T', x: 874, y: 194, btnPos: { x: 896, y: 162 }, btnLabel: '5R▶' },
+      '7L': { id: '7L', name: '7L 2番上り折返発', shortRole: '2番折返', kind: 'departure', dir: 'L', track: '2T', x: 446, y: 194, btnPos: { x: 416, y: 162 }, btnLabel: '◀7L' },
       '2L': { id: '2L', name: '2L 上り場内', shortRole: '上り場内', kind: 'home', dir: 'L', track: 'AT2U', x: 1088, y: 336, btnPos: { x: 1116, y: 294 }, btnLabel: '◀2L' },
       '6L': { id: '6L', name: '6L 3番上り出発', shortRole: '3番上発', kind: 'departure', dir: 'L', track: '3T', x: 446, y: 250, btnPos: { x: 416, y: 222 }, btnLabel: '◀6L' },
       '4L': { id: '4L', name: '4L 4番上り出発', shortRole: '4番上発', kind: 'departure', dir: 'L', track: '4T', x: 446, y: 338, btnPos: { x: 416, y: 308 }, btnLabel: '◀4L' },
@@ -521,7 +525,8 @@ window.STAGES = (function () {
       '2L-3T': { id: '2L-3T', name: '2L → 3番線（上り待避）', signal: '2L', exitBtn: 'EXIT-3T', kind: 'home', dir: 'L', fromTrack: 'AT2U', throatTrack: '14T', destTrack: '3T', lockedTracks: ['14T', '3T'], turnouts: { '14': 'R' }, polyline: [[1080, 356], [1030, 356], [965, 268], [900, 268], [420, 268]] },
       '2L-5T': { id: '2L-5T', name: '2L → 貨物側線（5T）', signal: '2L', exitBtn: 'EXIT-5T', kind: 'home', dir: 'L', fromTrack: 'AT2U', throatTrack: '14T', destTrack: '5T', lockedTracks: ['14T', '5T'], turnouts: { '14': 'N', '16': 'R' }, polyline: [[1080, 356], [995, 356], [945, 410], [900, 410], [420, 410]] },
       '4L-UP': { id: '4L-UP', name: '4L → 西方面（上り本線）', signal: '4L', exitBtn: 'EXIT-UP', kind: 'departure', dir: 'L', fromTrack: '4T', throatTrack: '13T', destTrack: 'AT1U', lockedTracks: ['13T', 'AT1U'], turnouts: { '13': 'N', '15': 'N' }, polyline: [[420, 356], [240, 356], [30, 356]] },
-      '6L-UP': { id: '6L-UP', name: '6L → 西方面（上り本線）', signal: '6L', exitBtn: 'EXIT-UP', kind: 'departure', dir: 'L', fromTrack: '3T', throatTrack: '13T', destTrack: 'AT1U', lockedTracks: ['13T', 'AT1U'], turnouts: { '13': 'R' }, polyline: [[420, 268], [355, 268], [290, 356], [240, 356], [30, 356]] },
+      '6L-UP': { id: '6L-UP', name: '6L → 西方面（上り本線）', signal: '6L', exitBtn: 'EXIT-UP', kind: 'departure', dir: 'L', fromTrack: '3T', throatTrack: '13T', destTrack: 'AT1U', lockedTracks: ['13T', 'AT1U'], turnouts: { '13': 'R', '17': 'N' }, polyline: [[420, 268], [355, 268], [290, 356], [240, 356], [30, 356]] },
+      '7L-UP': { id: '7L-UP', name: '7L → 西方面（2番折返上り）', signal: '7L', exitBtn: 'EXIT-UP', kind: 'departure', dir: 'L', fromTrack: '2T', throatTrack: '13T', destTrack: 'AT1U', lockedTracks: ['13T', 'AT1U'], turnouts: { '13': 'R', '17': 'R' }, polyline: [[420, 212], [392, 212], [355, 268], [290, 356], [240, 356], [30, 356]] },
       '8L-UP': { id: '8L-UP', name: '8L → 西方面（上り本線）', signal: '8L', exitBtn: 'EXIT-UP', kind: 'departure', dir: 'L', fromTrack: '5T', throatTrack: '13T', destTrack: 'AT1U', lockedTracks: ['13T', 'AT1U'], turnouts: { '13': 'N', '15': 'R' }, polyline: [[420, 410], [375, 410], [325, 356], [240, 356], [30, 356]] }
     },
     getTrackPath(trackId, dir, viaTrack) {
@@ -530,7 +535,7 @@ window.STAGES = (function () {
       if (trackId === 'AT2U') return [[1265, 356], [1124, 356]];
       if (trackId === 'AT1U') return [[240, 356], [30, 356]];
       if (trackId === '1T') return [[420, 114], [900, 114]];
-      if (trackId === '2T') return [[420, 212], [900, 212]];
+      if (trackId === '2T') return dir === 'R' ? [[420, 212], [900, 212]] : [[900, 212], [420, 212]];
       if (trackId === '3T') return [[900, 268], [420, 268]];
       if (trackId === '4T') return [[900, 356], [420, 356]];
       if (trackId === '5T') return [[900, 410], [420, 410]];
@@ -542,6 +547,7 @@ window.STAGES = (function () {
         return [[1080, 356], [900, 356]];
       }
       if (trackId === '13T') {
+        if (viaTrack === '2T') return [[420, 212], [392, 212], [355, 268], [290, 356], [240, 356]];
         if (viaTrack === '3T') return [[420, 268], [355, 268], [290, 356], [240, 356]];
         if (viaTrack === '5T') return [[420, 410], [375, 410], [325, 356], [240, 356]];
         return [[420, 356], [240, 356]];
@@ -549,7 +555,9 @@ window.STAGES = (function () {
       return [[660, 235], [660, 235]];
     },
     branchMatches(targetBranch, segBranch) {
-      return targetBranch === segBranch;
+      if (targetBranch === segBranch) return true;
+      if ((targetBranch === '2T' || targetBranch === '3T') && segBranch === '23T') return true;
+      return false;
     }
   };
 

@@ -154,6 +154,7 @@ function chooseHomeRoute(il, tr, leg) {
       const t = STATION.TRACKS[r.destTrack];
       if (leg.trackRule === 'yard_depot') return r.destTrack === 'ST1' ? 10 : 0;
       if (leg.trackRule === 'yard_freight') return r.destTrack === 'FT1' ? 10 : 0;
+      if (leg.trackRule === 'turnback2') return r.destTrack === '2T' ? 10 : 0;
       if (leg.trackRule === 'freight' || leg.trackRule === 'freight5' || leg.trackRule === 'freight6') {
         return t && t.isFreight ? 10 : 1;
       }
@@ -237,6 +238,41 @@ for (const stageId of STAGES.ORDER) {
 }
 
 console.log(`  全勤務検証: ${shiftsVerified}/${STAGES.ORDER.length * SHIFT_IDS.length} パターン完了`);
+
+console.log('\n=== 3. 折り返し運用・到着遅延波及テスト (Stage 3 昼勤務 711M → 718M) ===');
+{
+  const il = new Interlocking();
+  const sim = new Simulation(il, {});
+  sim.reset('noon', 'stage3', 'game');
+  sim.speed = 1;
+
+  const tbTrain = sim.trains.find((t) => t.id === '711M');
+  if (!tbTrain || !tbTrain.legs[0].turnback || tbTrain.legs[0].turnback.nextId !== '718M') {
+    failures.push('[turnback] Stage 3 昼勤務に 711M → 718M の折り返し定義が見つかりません');
+  } else {
+    // Deliberately hold 711M at red 1R for 16 real seconds (~4 game minutes) so arrival is delayed!
+    for (let i = 0; i < 120; i++) sim.step(0.25); // 30s play -> 711M arrives at red 1R & waits
+    if (tbTrain.state !== 'held_home') {
+      failures.push(`[turnback] 711M が場内停止状態になりませんでした: ${tbTrain.state}`);
+    }
+    // Now route 711M into 2T
+    const setRes = il.setRoute('1R-2T');
+    if (!setRes.ok) {
+      failures.push(`[turnback] 1R-2T 構成失敗: ${setRes.reason}`);
+    }
+    // Advance until 711M stops at 2T and flips to 718M
+    for (let i = 0; i < 80 && tbTrain.state !== 'stopped'; i++) sim.step(0.25);
+
+    const leg = tbTrain.legs[0];
+    if (tbTrain.id !== '718M' || tbTrain.dir !== 'L' || !tbTrain.turnbackActive) {
+      failures.push(`[turnback] 2番線到着後に 718M (上り) へ折り返し転換されませんでした: id=${tbTrain.id}, dir=${tbTrain.dir}`);
+    } else if (!(leg.turnbackPropagatedDelay > 0 && leg.effectiveDepTime > leg.depTime)) {
+      failures.push(`[turnback] 到着遅延が折り返し発車時刻へ波及していません: prop=${leg.turnbackPropagatedDelay}, eff=${leg.effectiveDepTime}, dep=${leg.depTime}`);
+    } else {
+      console.log(`  PASS: 711M 遅延到着 → 同一編成 718M (上り) 転換・発車遅延波及 (+${leg.turnbackPropagatedDelay}秒) を確認`);
+    }
+  }
+}
 
 if (failures.length > 0) {
   console.error('\n❌ テスト失敗:');

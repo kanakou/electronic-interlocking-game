@@ -115,8 +115,17 @@ window.Simulation = (function () {
         tr.legs.forEach((lg) => {
           lg.arrTime = Math.round(scaleT(lg.arrTime));
           lg.depTime = Math.round(scaleT(lg.depTime));
+          if (typeof lg.effectiveDepTime === 'number') {
+            lg.effectiveDepTime = Math.round(scaleT(lg.effectiveDepTime));
+          }
+          if (typeof lg.turnbackPropagatedDelay === 'number') {
+            lg.turnbackPropagatedDelay = Math.round(lg.turnbackPropagatedDelay * ratio);
+          }
           lg.dwell = Math.round(lg.dwell * ratio);
           lg.minDwell = Math.round(lg.minDwell * ratio);
+          if (lg.turnback && typeof lg.turnback.minTurnbackSec === 'number') {
+            lg.turnback.minTurnbackSec = Math.max(4, Math.round(lg.turnback.minTurnbackSec * ratio));
+          }
         });
         const cols = TIMETABLE.formatTrainColumns(this.stageId, tr, targetScale);
         tr.col4Text = cols.col4Text;
@@ -357,6 +366,9 @@ window.Simulation = (function () {
           tr.state = 'stopped';
           tr.dwellElapsed = 0;
           this.checkTrackAssignment(tr, leg);
+          if (leg.turnback) {
+            this.handleTurnbackArrival(tr, leg);
+          }
           if (leg.terminateInTrack) {
             // Depot / Yard put-away complete!
             const assignedObj = STATION.TRACKS[tr.assignedTrack];
@@ -379,7 +391,9 @@ window.Simulation = (function () {
         const clockScale = this.clockScale || TIMETABLE.CLOCK_SCALE;
         tr.dwellElapsed += dtClock;
         const earlyMargin = clockScale === 1 ? 1 : 15;
-        if (tr.dwellElapsed >= leg.minDwell && this.simTime >= leg.depTime - earlyMargin) {
+        const targetDep = typeof leg.effectiveDepTime === 'number' ? leg.effectiveDepTime : leg.depTime;
+        const reqDwell = (leg.turnback && tr.turnbackActive) ? leg.turnback.minTurnbackSec : leg.minDwell;
+        if (tr.dwellElapsed >= reqDwell && this.simTime >= targetDep - earlyMargin) {
           tr.state = 'ready_depart';
         }
         this.updateTrainXY(tr);
@@ -482,18 +496,67 @@ window.Simulation = (function () {
       this.emitLog('ok', `【進入】${tr.id}が${activeHome.route.signal}進行現示により${STATION.TRACKS[tr.assignedTrack].shortName}へ進入。`);
     }
 
+    handleTurnbackArrival(tr, leg) {
+      const tb = leg.turnback;
+      if (!tb) return;
+
+      // If train arrived on a track that cannot perform the turnback (e.g. 1T instead of 2T), fall back cleanly so shift never deadlocks
+      if (tb.requiredTrack && tr.assignedTrack !== tb.requiredTrack) {
+        tr.turnbackActive = false;
+        tr.dir = tb.fallbackDir || tr.dir;
+        leg.expectedNextBlock = tb.fallbackNextBlock || leg.expectedNextBlock;
+        leg.effectiveDepTime = Math.max(leg.depTime, this.simTime + leg.minDwell);
+        return;
+      }
+
+      // Same consist turns around as next train number & flips direction!
+      const prevId = tr.id;
+      tr.originId = tr.originId || prevId;
+      tr.id = tb.nextId;
+      tr.type = tb.nextType || tr.type;
+      tr.typeClass = tb.nextTypeClass || tr.typeClass;
+      tr.dir = tb.nextDir;
+      tr.turnbackActive = true;
+
+      // Propagate arrival delay into turnback departure (minimum turnaround/prep time required after actual arrival!)
+      const minReadyTime = this.simTime + tb.minTurnbackSec;
+      const effectiveDep = Math.max(leg.depTime, minReadyTime);
+      const propagated = Math.max(0, Math.round(effectiveDep - leg.depTime));
+      leg.effectiveDepTime = effectiveDep;
+      leg.turnbackPropagatedDelay = propagated;
+
+      const fmt = (t) => (this.clockScale === 1 ? TIMETABLE.formatClock(t) : TIMETABLE.formatHHMM(t));
+      if (propagated >= (this.clockScale === 1 ? 3 : 30)) {
+        this.emitLog(
+          'warn',
+          `【折り返し遅延波及】${prevId}の到着遅延により、折り返し「${tr.id}」の発車準備完了が +${TIMETABLE.formatWait(propagated)} 遅れます（見込 ${fmt(effectiveDep)}）。`
+        );
+      } else {
+        this.emitLog(
+          'info',
+          `【折り返し運用】${prevId}が折り返し「${tr.id}」（${tr.dir === 'L' ? '上り' : '下り'}）へ編成転換しました（所定発車 ${fmt(leg.depTime)}）。`
+        );
+      }
+    }
+
     checkTrackAssignment(tr, leg) {
       const assignedObj = STATION.TRACKS[tr.assignedTrack];
       const isFreightTrack = !!(assignedObj && assignedObj.isFreight);
       const isDepotTrack = !!(assignedObj && assignedObj.isDepot);
       const needsFreight = leg.trackRule === 'freight' || leg.trackRule === 'freight5' || leg.trackRule === 'freight6' || leg.trackRule === 'yard_freight';
       const needsDepot = leg.trackRule === 'yard_depot';
+      const needsTurnback2 = leg.trackRule === 'turnback2';
 
       if (leg.trackRule === 'platform' && (isFreightTrack || isDepotTrack)) {
         tr.wrongTrack = true;
         this.stats.wrongTracks += 1;
         this.recordScore('wrong_track', '番線誤り', -40);
         this.emitLog('error', `【番線誤り】旅客列車${tr.id}がホームのない留置線・側線に入線しました（-40点）。`);
+      } else if (needsTurnback2 && tr.assignedTrack !== '2T') {
+        tr.wrongTrack = true;
+        this.stats.wrongTracks += 1;
+        this.recordScore('wrong_turnback', '折返番線誤り', -30);
+        this.emitLog('warn', `【折返番線誤り】折り返し列車${tr.id}は2番線指定ですが、${assignedObj.shortName}に入線しました（-30点）。`);
       } else if (needsDepot && tr.assignedTrack !== 'ST1') {
         tr.wrongTrack = true;
         this.stats.wrongTracks += 1;
