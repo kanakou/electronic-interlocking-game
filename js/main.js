@@ -354,6 +354,41 @@
       return;
     }
 
+    // If this signal already has an active route, inform without error
+    const existing = interlocking.getActiveRouteForSignal(sigId);
+    if (existing) {
+      SOUND.click();
+      setStatusMessage('info', '開通中', `${sigId}は既に「${existing.route.name}」で開通中（進行）です。取り消す場合は定位（N）へ戻してください。`);
+      return;
+    }
+
+    // If current turnout positions uniquely match a route for sigId, clear the signal directly when safe
+    const candidates = STATION.getRoutesForSignal(sigId);
+    const matchedRoutes = candidates.filter((r) => {
+      const req = r.turnouts || {};
+      return Object.entries(req).every(([toId, pos]) => interlocking.turnouts[toId] === pos);
+    });
+
+    if (matchedRoutes.length === 1) {
+      const route = matchedRoutes[0];
+      const result = interlocking.setRoute(route.id);
+      if (result.ok) {
+        SOUND.knobTurn();
+        SOUND.routeSet();
+        uiState.selectedSignal = null;
+        setStatusMessage('ok', '信号反位・進行', `${sigId}てこを反位にし、構成済み進路「${route.name}」が開通しました（${sigId} 進行・青）。`);
+        addLog(TIMETABLE.formatClock(sim.simTime), 'ok', `【てこ反位】${sigId}を反位にし、${route.name}を開通（${sigId} 進行）。`);
+      } else {
+        SOUND.lockedError();
+        sim.recordLockError();
+        triggerKnobShake(signalLeverNodes[lvr.id]?.unit);
+        if (result.conflictTrack) renderer.flashConflictTrack(result.conflictTrack);
+        setStatusMessage('error', 'てこ鎖錠', result.reason);
+        addLog(TIMETABLE.formatClock(sim.simTime), 'error', result.reason);
+      }
+      return;
+    }
+
     SOUND.knobTurn();
     handleEntranceClick(sigId);
   }
