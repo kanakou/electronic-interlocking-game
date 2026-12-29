@@ -10,7 +10,9 @@
     hoverSignal: null,
     cancelMode: false,
     turnoutAnim: {},
-    routeClearingUntil: {}
+    routeClearingUntil: {},
+    ttDockMode: 'normal', // 'normal' | 'min' | 'max'
+    logDockMode: 'normal' // 'normal' | 'min' | 'max'
   };
 
   // DOM References
@@ -52,6 +54,13 @@
     msgBox: document.getElementById('interlock-msg'),
     msgTag: document.getElementById('interlock-msg-tag'),
     msgText: document.getElementById('interlock-msg-text'),
+    bottomDock: document.getElementById('bottom-dock'),
+    timetableCard: document.getElementById('timetable-card'),
+    logCard: document.getElementById('log-card'),
+    btnTtMin: document.getElementById('btn-tt-min'),
+    btnTtMax: document.getElementById('btn-tt-max'),
+    btnLogMin: document.getElementById('btn-log-min'),
+    btnLogMax: document.getElementById('btn-log-max'),
     timetableTitle: document.getElementById('timetable-title'),
     timetableMeta: document.getElementById('timetable-meta'),
     thCol4: document.getElementById('th-col4'),
@@ -839,7 +848,21 @@
 
     const urgentId = getMostUrgentTrainId();
 
-    const rows = sim.trains.map((tr) => {
+    let visibleTrains = sim.trains;
+    if (uiState.ttDockMode === 'min') {
+      const activeTrains = sim.trains.filter((t) => t.state !== 'scheduled' && t.state !== 'completed');
+      const nextSched = sim.trains
+        .filter((t) => t.state === 'scheduled')
+        .sort((a, b) => a.spawnTime - b.spawnTime)[0];
+      visibleTrains = nextSched ? [...activeTrains, nextSched] : activeTrains;
+    }
+
+    if (visibleTrains.length === 0) {
+      dom.timetableBody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--text-muted);padding:8px;">在線中・接近予定の列車はありません（「⤢ 最大化」で進出済み含め全列車を表示）</td></tr>';
+      return;
+    }
+
+    const rows = visibleTrains.map((tr) => {
       const st = getTrainStatusBadge(tr);
       const leg = sim.getCurrentLeg(tr);
       const dirText = tr.dir === 'R' ? '下り ▶' : '◀ 上り';
@@ -1240,6 +1263,71 @@
       dom.appShell.style.removeProperty('--board-locked-h');
     }
   });
+
+  function applyDockLayout() {
+    if (!dom.bottomDock) return;
+    const tt = uiState.ttDockMode;
+    const lg = uiState.logDockMode;
+
+    dom.bottomDock.classList.toggle('dock-max-tt', tt === 'max');
+    dom.bottomDock.classList.toggle('dock-max-log', lg === 'max');
+    dom.bottomDock.classList.toggle('dock-both-min', tt === 'min' && lg === 'min');
+    dom.bottomDock.classList.toggle('dock-log-only-min', tt !== 'max' && lg === 'min' && tt !== 'min');
+
+    if (dom.timetableCard) dom.timetableCard.classList.toggle('is-min', tt === 'min');
+    if (dom.logCard) dom.logCard.classList.toggle('is-min', lg === 'min');
+
+    if (dom.btnTtMin) {
+      dom.btnTtMin.classList.toggle('active', tt === 'min');
+      dom.btnTtMin.textContent = tt === 'min' ? '□ 戻す' : '＿ 最小化';
+    }
+    if (dom.btnTtMax) {
+      dom.btnTtMax.classList.toggle('active', tt === 'max');
+      dom.btnTtMax.textContent = tt === 'max' ? '⤡ 戻す' : '⤢ 最大化';
+    }
+    if (dom.btnLogMin) {
+      dom.btnLogMin.classList.toggle('active', lg === 'min');
+      dom.btnLogMin.textContent = lg === 'min' ? '□ 戻す' : '＿ 最小化';
+    }
+    if (dom.btnLogMax) {
+      dom.btnLogMax.classList.toggle('active', lg === 'max');
+      dom.btnLogMax.textContent = lg === 'max' ? '⤡ 戻す' : '⤢ 最大化';
+    }
+    renderTimetable(true);
+  }
+
+  if (dom.btnTtMin) {
+    dom.btnTtMin.addEventListener('click', () => {
+      SOUND.click();
+      uiState.ttDockMode = uiState.ttDockMode === 'min' ? 'normal' : 'min';
+      if (uiState.logDockMode === 'max') uiState.logDockMode = 'normal';
+      applyDockLayout();
+    });
+  }
+  if (dom.btnTtMax) {
+    dom.btnTtMax.addEventListener('click', () => {
+      SOUND.click();
+      uiState.ttDockMode = uiState.ttDockMode === 'max' ? 'normal' : 'max';
+      if (uiState.ttDockMode === 'max' && uiState.logDockMode === 'max') uiState.logDockMode = 'normal';
+      applyDockLayout();
+    });
+  }
+  if (dom.btnLogMin) {
+    dom.btnLogMin.addEventListener('click', () => {
+      SOUND.click();
+      uiState.logDockMode = uiState.logDockMode === 'min' ? 'normal' : 'min';
+      if (uiState.ttDockMode === 'max') uiState.ttDockMode = 'normal';
+      applyDockLayout();
+    });
+  }
+  if (dom.btnLogMax) {
+    dom.btnLogMax.addEventListener('click', () => {
+      SOUND.click();
+      uiState.logDockMode = uiState.logDockMode === 'max' ? 'normal' : 'max';
+      if (uiState.logDockMode === 'max' && uiState.ttDockMode === 'max') uiState.ttDockMode = 'normal';
+      applyDockLayout();
+    });
+  }
 
   dom.btnClearLog.addEventListener('click', () => {
     dom.logList.innerHTML = '';

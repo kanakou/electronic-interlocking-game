@@ -252,11 +252,17 @@
     </main>
 
     <!-- Bottom Split: Timetable + Interlocking Log -->
-    <section class="bottom-dock">
-      <div class="dock-card timetable-card">
+    <section class="bottom-dock" id="bottom-dock">
+      <div class="dock-card timetable-card" id="timetable-card">
         <div class="dock-header">
-          <h2 id="timetable-title">運転ダイヤ（白樺駅 発着予定）</h2>
-          <span class="dock-meta" id="timetable-meta">下り: 桜町→白樺→楓川 ／ 上り: 楓川→白樺→桜町</span>
+          <div class="dock-header-left">
+            <h2 id="timetable-title">運転ダイヤ（白樺駅 発着予定）</h2>
+            <span class="dock-meta" id="timetable-meta">下り: 桜町→白樺→楓川 ／ 上り: 楓川→白樺→桜町</span>
+          </div>
+          <div class="dock-header-actions">
+            <button type="button" class="mini-btn" id="btn-tt-min" title="最小化（在線中と次列車のみ表示）">＿ 最小化</button>
+            <button type="button" class="mini-btn" id="btn-tt-max" title="最大化（進出済み含め全列車表示）">⤢ 最大化</button>
+          </div>
         </div>
         <div class="transit-strip" id="transit-strip" aria-live="polite"></div>
         <div class="table-wrap">
@@ -277,10 +283,14 @@
         </div>
       </div>
 
-      <div class="dock-card log-card">
+      <div class="dock-card log-card" id="log-card">
         <div class="dock-header">
           <h2>連動記録・警報ログ</h2>
-          <button class="mini-btn" id="btn-clear-log">クリア</button>
+          <div class="dock-header-actions">
+            <button type="button" class="mini-btn" id="btn-clear-log">クリア</button>
+            <button type="button" class="mini-btn" id="btn-log-min" title="運転ログを最小化">＿ 最小化</button>
+            <button type="button" class="mini-btn" id="btn-log-max" title="運転ログを最大化">⤢ 最大化</button>
+          </div>
         </div>
         <div class="log-list" id="log-list"></div>
       </div>
