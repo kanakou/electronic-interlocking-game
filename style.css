@@ -1033,6 +1033,62 @@ html, body {
 }
 
 /* Timetable */
+.transit-strip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 5px 10px;
+  background: #141c20;
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: 11px;
+  min-height: 28px;
+}
+
+.transit-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #1c282e;
+  border: 1px solid #3c525c;
+  border-radius: 4px;
+  padding: 2px 7px;
+  color: #dcebef;
+  font-family: var(--font-mono);
+}
+
+.transit-chip.chip-next {
+  background: #162228;
+  border-color: #36505c;
+  color: #93c5fd;
+}
+
+.transit-chip.chip-warn {
+  border-color: #f97316;
+  background: #2b1a10;
+  color: #fed7aa;
+}
+
+.transit-bar {
+  width: 58px;
+  height: 6px;
+  background: #0c1215;
+  border: 1px solid #48616c;
+  border-radius: 999px;
+  overflow: hidden;
+  display: inline-block;
+}
+
+.transit-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #38bdf8, #5eead4);
+  transition: width 0.2s linear;
+}
+
+.transit-chip.chip-warn .transit-bar-fill {
+  background: linear-gradient(90deg, #f59e0b, #ef4444);
+}
+
 .table-wrap {
   overflow-y: auto;
   flex: 1;

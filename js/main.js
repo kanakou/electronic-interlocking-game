@@ -44,6 +44,7 @@
     timetableMeta: document.getElementById('timetable-meta'),
     thCol4: document.getElementById('th-col4'),
     thCol5: document.getElementById('th-col5'),
+    transitStrip: document.getElementById('transit-strip'),
     timetableBody: document.getElementById('timetable-body'),
     logList: document.getElementById('log-list'),
     btnClearLog: document.getElementById('btn-clear-log'),
@@ -604,11 +605,64 @@
     }
   }
 
+  function renderTransitStrip() {
+    if (!dom.transitStrip) return;
+    const chips = [];
+
+    // 1. Active trains currently running inside approach / inter-station blocks
+    for (const tr of sim.trains) {
+      if (tr.state === 'approaching') {
+        const leg = sim.getCurrentLeg(tr);
+        const pct = Math.min(100, Math.max(0, Math.round(tr.progress * 100)));
+        const trackObj = STATION.TRACKS[leg.approachTrack];
+        const blockName = trackObj ? trackObj.shortName : leg.approachTrack;
+        const isWarn = isPrewarningHomeRed(tr);
+        const durPlay = (leg.approachTrack === 'BT1' || leg.approachTrack === 'BT2') ? 13.5 : (leg.approachTrack === 'HD1' ? 5.5 : 10.5);
+        const remClockSec = Math.max(0, ((0.92 - tr.progress) * durPlay / tr.speedMult) * (sim.clockScale || 1));
+        const remText = remClockSec > 1 ? `あと${TIMETABLE.formatWait(remClockSec)}` : 'まもなく場内';
+        chips.push(`
+          <span class="transit-chip ${isWarn ? 'chip-warn' : ''}">
+            <strong>${tr.id}</strong>
+            <span>${blockName}→${leg.stationName}</span>
+            <span class="transit-bar"><span class="transit-bar-fill" style="width:${pct}%"></span></span>
+            <span>${pct}% (${remText})</span>
+          </span>
+        `);
+      }
+    }
+
+    // 2. Countdown to next scheduled train approach (全ステージ共通・待ち時間対策)
+    const nextSched = sim.trains
+      .filter((t) => t.state === 'scheduled')
+      .sort((a, b) => a.spawnTime - b.spawnTime)[0];
+
+    if (nextSched) {
+      const rem = Math.max(0, nextSched.spawnTime - sim.simTime);
+      const dirLabel = nextSched.dir === 'R' ? '下り▶' : '◀上り';
+      const firstLeg = nextSched.legs[0];
+      const remStr = rem <= 1 ? '閉そく空き待ち' : `あと ${TIMETABLE.formatWait(rem)}`;
+      chips.push(`
+        <span class="transit-chip chip-next">
+          <span>次の接近:</span>
+          <strong>${nextSched.id}</strong>
+          <span>(${nextSched.type}・${dirLabel} ${firstLeg.approachTrack})</span>
+          <span>${remStr}</span>
+        </span>
+      `);
+    } else if (chips.length === 0) {
+      const activeCount = sim.trains.filter((t) => t.state !== 'completed').length;
+      chips.push(`<span class="transit-chip chip-next">${activeCount > 0 ? '全列車接近済み（構内取扱中）' : '全列車の取扱が完了しました'}</span>`);
+    }
+
+    dom.transitStrip.innerHTML = chips.join('');
+  }
+
   let lastTimetableRender = 0;
   function renderTimetable(force) {
     const now = performance.now();
     if (!force && now - lastTimetableRender < 250) return;
     lastTimetableRender = now;
+    renderTransitStrip();
 
     const urgentId = getMostUrgentTrainId();
 
