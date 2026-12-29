@@ -31,7 +31,7 @@ window.TIMETABLE = (function () {
   }
 
   function speedFor(type) {
-    return type === '特急' ? 1.35 : type === '高速貨物' ? 1.22 : type === '快速' ? 1.15 : type === '貨物' ? 0.85 : 1.0;
+    return type === '特急' ? 1.35 : type === '高速貨物' ? 1.22 : type === '快速' ? 1.15 : type === '単機' ? 1.05 : type === '貨物' ? 0.85 : 1.0;
   }
 
   // Helper: minutes offset -> seconds
@@ -544,7 +544,7 @@ window.TIMETABLE = (function () {
             // 朝ラッシュ（7本/時 — 地方単線近郊のリアルなピーク密度）
             makeStage1Train(s, { id: '101M', type: '普通', typeClass: 'local', dir: 'R', spawnMin: 1, dwellMin: 4 }),
             makeStage1Train(s, { id: '102M', type: '快速', typeClass: 'rapid', dir: 'L', spawnMin: 4, dwellMin: 1.5 }),
-            makeStage1Train(s, { id: '4081レ', type: '貨物', typeClass: 'freight', dir: 'L', spawnMin: 17, dwellMin: 10, trackHint: '貨物側線' }),
+            makeStage1Train(s, { id: '4082レ', type: '貨物', typeClass: 'freight', dir: 'L', spawnMin: 17, dwellMin: 10, trackHint: '貨物側線' }),
             makeStage1Train(s, { id: '103M', type: '快速', typeClass: 'rapid', dir: 'R', spawnMin: 22, dwellMin: 2 }),
             makeStage1Train(s, { id: '1002M', type: '特急', typeClass: 'express', dir: 'L', spawnMin: 32, isPass: true, trackHint: '1番通過' }),
             makeStage1Train(s, {
@@ -576,10 +576,11 @@ window.TIMETABLE = (function () {
           const s = this.startSec;
           return [
             makeStage1Train(s, { id: '3051レ', type: '貨物', typeClass: 'freight', dir: 'R', spawnMin: 1, dwellMin: 10, trackHint: '貨物側線' }),
-            makeStage1Train(s, { id: '50レ', type: '高速貨物', typeClass: 'freight', dir: 'R', spawnMin: 8, isPass: true, trackRule: 'platform', trackHint: '1番通過' }),
+            makeStage1Train(s, { id: '51レ', type: '高速貨物', typeClass: 'freight', dir: 'R', spawnMin: 8, isPass: true, trackRule: 'platform', trackHint: '1番通過' }),
             makeStage1Train(s, { id: '3052レ', type: '貨物', typeClass: 'freight', dir: 'L', spawnMin: 15, dwellMin: 3, trackRule: 'platform', trackHint: '1・2番交換' }),
-            makeStage1Train(s, { id: '4081レ', type: '貨物', typeClass: 'freight', dir: 'L', spawnMin: 28, dwellMin: 10, trackHint: '貨物側線' }),
-            makeStage1Train(s, { id: '51レ', type: '高速貨物', typeClass: 'freight', dir: 'L', spawnMin: 36, isPass: true, trackRule: 'platform', trackHint: '1番通過' })
+            makeStage1Train(s, { id: '4082レ', type: '貨物', typeClass: 'freight', dir: 'L', spawnMin: 28, dwellMin: 10, trackHint: '貨物側線' }),
+            makeStage1Train(s, { id: '50レ', type: '高速貨物', typeClass: 'freight', dir: 'L', spawnMin: 36, isPass: true, trackRule: 'platform', trackHint: '1番通過' }),
+            makeStage1Train(s, { id: '単572レ', type: '単機', typeClass: 'light', dir: 'L', spawnMin: 45, dwellMin: 2, trackRule: 'platform', trackHint: '1・2番線' })
           ];
         }
       },
@@ -639,7 +640,7 @@ window.TIMETABLE = (function () {
             makeStage2Train(s, { id: '101M', type: '普通', typeClass: 'local', dir: 'R', spawnMin: 1, leg0DwellMin: 2, leg1DwellMin: 1.5 }),
             makeStage2Train(s, { id: '102M', type: '快速', typeClass: 'rapid', dir: 'L', spawnMin: 5, leg0DwellMin: 4, leg1DwellMin: 2 }),
             makeStage2Train(s, { id: '103M', type: '快速', typeClass: 'rapid', dir: 'R', spawnMin: 15, leg0DwellMin: 2, leg1DwellMin: 2 }),
-            makeStage2Train(s, { id: '4081レ', type: '貨物', typeClass: 'freight', dir: 'L', spawnMin: 19, leg0Pass: true, leg1DwellMin: 10, shirakabaRule: 'freight', trackHint: '白樺:側線待避' }),
+            makeStage2Train(s, { id: '4082レ', type: '貨物', typeClass: 'freight', dir: 'L', spawnMin: 19, leg0Pass: true, leg1DwellMin: 10, shirakabaRule: 'freight', trackHint: '白樺:側線待避' }),
             makeStage2Train(s, { id: '1002M', type: '特急', typeClass: 'express', dir: 'L', spawnMin: 31, leg0Pass: true, leg1Pass: true, trackHint: '両駅通過' }),
             makeStage2Train(s, { id: '105M', type: '普通', typeClass: 'local', dir: 'R', spawnMin: 36, leg0DwellMin: 4, leg1DwellMin: 1.5 }),
             makeStage2Train(s, { id: '106M', type: '普通', typeClass: 'local', dir: 'L', spawnMin: 45, leg0DwellMin: 2, leg1DwellMin: 2 })
@@ -667,10 +668,10 @@ window.TIMETABLE = (function () {
           const s = this.startSec;
           return [
             makeStage2Train(s, { id: '3051レ', type: '貨物', typeClass: 'freight', dir: 'R', spawnMin: 1, leg0DwellMin: 11, leg1DwellMin: 2, shirakabaRule: 'freight', trackHint: '白樺:側線待避' }),
-            makeStage2Train(s, { id: '50レ', type: '高速貨物', typeClass: 'freight', dir: 'R', spawnMin: 9, leg0Pass: true, leg1Pass: true, shirakabaRule: 'platform', trackHint: '両駅通過' }),
+            makeStage2Train(s, { id: '51レ', type: '高速貨物', typeClass: 'freight', dir: 'R', spawnMin: 9, leg0Pass: true, leg1Pass: true, shirakabaRule: 'platform', trackHint: '両駅通過' }),
             makeStage2Train(s, { id: '3052レ', type: '貨物', typeClass: 'freight', dir: 'L', spawnMin: 14, leg0DwellMin: 4, leg1DwellMin: 2, shirakabaRule: 'platform', trackHint: '楓川・白樺交換' }),
-            makeStage2Train(s, { id: '4081レ', type: '貨物', typeClass: 'freight', dir: 'L', spawnMin: 28, leg0Pass: true, leg1DwellMin: 10, shirakabaRule: 'freight', trackHint: '白樺:側線待避' }),
-            makeStage2Train(s, { id: '51レ', type: '高速貨物', typeClass: 'freight', dir: 'L', spawnMin: 37, leg0Pass: true, leg1Pass: true, shirakabaRule: 'platform', trackHint: '両駅通過' })
+            makeStage2Train(s, { id: '4082レ', type: '貨物', typeClass: 'freight', dir: 'L', spawnMin: 28, leg0Pass: true, leg1DwellMin: 10, shirakabaRule: 'freight', trackHint: '白樺:側線待避' }),
+            makeStage2Train(s, { id: '50レ', type: '高速貨物', typeClass: 'freight', dir: 'L', spawnMin: 37, leg0Pass: true, leg1Pass: true, shirakabaRule: 'platform', trackHint: '両駅通過' })
           ];
         }
       },
@@ -781,11 +782,12 @@ window.TIMETABLE = (function () {
           return [
             makeStage3Train(s, { id: '3051レ', type: '貨物', typeClass: 'freight', dir: 'R', spawnMin: 1, dwellMin: 8, trackRule: 'platform', trackHint: '2番待避' }),
             makeStage3Train(s, { id: '5082レ', type: '貨物', typeClass: 'freight', dir: 'L', spawnMin: 2, dwellMin: 10, trackHint: '貨物側線(5番)' }),
-            makeStage3Train(s, { id: '50レ', type: '高速貨物', typeClass: 'freight', dir: 'R', spawnMin: 6.5, isPass: true, trackRule: 'platform', trackHint: '1番通過' }),
-            makeStage3Train(s, { id: '51レ', type: '高速貨物', typeClass: 'freight', dir: 'L', spawnMin: 8, isPass: true, trackRule: 'platform', trackHint: '4番通過' }),
+            makeStage3Train(s, { id: '51レ', type: '高速貨物', typeClass: 'freight', dir: 'R', spawnMin: 6.5, isPass: true, trackRule: 'platform', trackHint: '1番通過' }),
+            makeStage3Train(s, { id: '50レ', type: '高速貨物', typeClass: 'freight', dir: 'L', spawnMin: 8, isPass: true, trackRule: 'platform', trackHint: '4番通過' }),
             makeStage3Train(s, { id: '4084レ', type: '貨物', typeClass: 'freight', dir: 'L', spawnMin: 16, dwellMin: 9, trackHint: '貨物側線(5番)' }),
             makeStage3Train(s, { id: '2053レ', type: '高速貨物', typeClass: 'freight', dir: 'R', spawnMin: 18, isPass: true, trackRule: 'platform', trackHint: '1番通過' }),
-            makeStage3Train(s, { id: '2054レ', type: '高速貨物', typeClass: 'freight', dir: 'L', spawnMin: 22, isPass: true, trackRule: 'platform', trackHint: '4番通過' })
+            makeStage3Train(s, { id: '2054レ', type: '高速貨物', typeClass: 'freight', dir: 'L', spawnMin: 22, isPass: true, trackRule: 'platform', trackHint: '4番通過' }),
+            makeStage3Train(s, { id: '単571レ', type: '単機', typeClass: 'light', dir: 'R', spawnMin: 25, dwellMin: 2, trackRule: 'platform', trackHint: '1・2番線' })
           ];
         }
       },
@@ -905,8 +907,8 @@ window.TIMETABLE = (function () {
             makeStage4Train(s, { id: '3051レ', type: '貨物', typeClass: 'freight', routeType: 'down_main', spawnSec: 4, dwellSec: 34, trackRule: 'platform', trackHint: '2番待避 → 東本線' }),
             makeStage4Train(s, { id: '5082レ', type: '貨物', typeClass: 'freight', routeType: 'up_main', spawnSec: 8, dwellSec: 44, trackHint: '貨物側線(6番)' }),
             makeStage4Train(s, { id: '6052レ', type: '貨物', typeClass: 'freight', routeType: 'up_branch', spawnSec: 16, dwellSec: 22, trackRule: 'platform', trackHint: '支線入 → 3・4番' }),
-            makeStage4Train(s, { id: '50レ', type: '高速貨物', typeClass: 'freight', routeType: 'down_main', spawnSec: 28, isPass: true, trackRule: 'platform', trackHint: '1番通過 → 東本線' }),
-            makeStage4Train(s, { id: '51レ', type: '高速貨物', typeClass: 'freight', routeType: 'up_main', spawnSec: 34, isPass: true, trackRule: 'platform', trackHint: '5番通過 → 西本線' }),
+            makeStage4Train(s, { id: '51レ', type: '高速貨物', typeClass: 'freight', routeType: 'down_main', spawnSec: 28, isPass: true, trackRule: 'platform', trackHint: '1番通過 → 東本線' }),
+            makeStage4Train(s, { id: '50レ', type: '高速貨物', typeClass: 'freight', routeType: 'up_main', spawnSec: 34, isPass: true, trackRule: 'platform', trackHint: '5番通過 → 西本線' }),
             makeStage4Train(s, { id: '6053レ', type: '貨物', typeClass: 'freight', routeType: 'down_branch', spawnSec: 58, dwellSec: 22, trackRule: 'platform', trackHint: '2・3番 → 支線発▶' }),
             makeStage4Train(s, { id: '4084レ', type: '貨物', typeClass: 'freight', routeType: 'up_main', spawnSec: 72, dwellSec: 40, trackHint: '貨物側線(6番)' }),
             makeStage4Train(s, { id: '2053レ', type: '高速貨物', typeClass: 'freight', routeType: 'down_main', spawnSec: 94, isPass: true, trackRule: 'platform', trackHint: '1番通過 → 東本線' })
@@ -1012,11 +1014,12 @@ window.TIMETABLE = (function () {
           const s = this.startSec;
           return [
             makeStage5Train(s, { id: '4082レ', type: '貨物', typeClass: 'freight', mode: 'pullout_freight', spawnSec: 8 }),
-            makeStage5Train(s, { id: '50レ', type: '高速貨物', typeClass: 'freight', mode: 'main_down', spawnSec: 18, isPass: true }),
-            makeStage5Train(s, { id: '51レ', type: '高速貨物', typeClass: 'freight', mode: 'main_up', spawnSec: 34, isPass: true }),
-            makeStage5Train(s, { id: '5081レ', type: '貨物', typeClass: 'freight', mode: 'putaway_freight', spawnSec: 52, dwellSec: 16 }),
-            makeStage5Train(s, { id: '2053レ', type: '高速貨物', typeClass: 'freight', mode: 'main_down', spawnSec: 74, isPass: true }),
-            makeStage5Train(s, { id: '2054レ', type: '高速貨物', typeClass: 'freight', mode: 'main_up', spawnSec: 92, isPass: true })
+            makeStage5Train(s, { id: '51レ', type: '高速貨物', typeClass: 'freight', mode: 'main_down', spawnSec: 18, isPass: true }),
+            makeStage5Train(s, { id: '50レ', type: '高速貨物', typeClass: 'freight', mode: 'main_up', spawnSec: 34, isPass: true }),
+            makeStage5Train(s, { id: '単1972レ', type: '単機', typeClass: 'light', mode: 'pullout_depot', spawnSec: 40 }),
+            makeStage5Train(s, { id: '5081レ', type: '貨物', typeClass: 'freight', mode: 'putaway_freight', spawnSec: 56, dwellSec: 16 }),
+            makeStage5Train(s, { id: '2053レ', type: '高速貨物', typeClass: 'freight', mode: 'main_down', spawnSec: 76, isPass: true }),
+            makeStage5Train(s, { id: '2054レ', type: '高速貨物', typeClass: 'freight', mode: 'main_up', spawnSec: 94, isPass: true })
           ];
         }
       },
@@ -1087,14 +1090,14 @@ window.TIMETABLE = (function () {
         build() {
           const s = this.startSec;
           return [
-            // 3051レ: 桜町車庫出庫 → 白樺貨物側線で14分待避（50レの通過を待ってから楓川へ、KT3入庫）
+            // 3051レ: 桜町車庫出庫 → 白樺貨物側線で14分待避（51レの通過を待ってから楓川へ、KT3入庫）
             makeStage6Train(s, { id: '3051レ', type: '貨物', typeClass: 'freight', dir: 'R', spawnMin: 1, startFromDepot: 'ST1', endInDepot: 'KT3', d0: 2, d1: 14, d2: 2 }),
-            // 50レ: 下り高速貨物（3051レが白樺側線へ入った後に3駅完全無停車通過！）
-            makeStage6Train(s, { id: '50レ', type: '高速貨物', typeClass: 'freight', dir: 'R', spawnMin: 13, isPassAll: true }),
-            // 3052レ: 上り貨物（50レ通過後に楓川発・3051レと交換 → 白樺貨物側線で11分待避 → 桜町車庫ST1入庫）
+            // 51レ: 下り高速貨物（3051レが白樺側線へ入った後に3駅完全無停車通過！）
+            makeStage6Train(s, { id: '51レ', type: '高速貨物', typeClass: 'freight', dir: 'R', spawnMin: 13, isPassAll: true }),
+            // 3052レ: 上り貨物（51レ通過後に楓川発・3051レと交換 → 白樺貨物側線で11分待避 → 桜町車庫ST1入庫）
             makeStage6Train(s, { id: '3052レ', type: '貨物', typeClass: 'freight', dir: 'L', spawnMin: 28, endInDepot: 'ST1', d0: 2, d1: 11, d2: 2 }),
-            // 51レ: 上り高速貨物（3052レが白樺側線へ入った後に3駅完全無停車通過！）
-            makeStage6Train(s, { id: '51レ', type: '高速貨物', typeClass: 'freight', dir: 'L', spawnMin: 40, isPassAll: true })
+            // 50レ: 上り高速貨物（3052レが白樺側線へ入った後に3駅完全無停車通過！）
+            makeStage6Train(s, { id: '50レ', type: '高速貨物', typeClass: 'freight', dir: 'L', spawnMin: 40, isPassAll: true })
           ];
         }
       },

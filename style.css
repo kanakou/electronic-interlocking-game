@@ -1206,6 +1206,7 @@ html, body {
 .type-rapid { background: #0f5132; color: #a7f3d0; }
 .type-express { background: #7f1d1d; color: #fecaca; }
 .type-freight { background: #78350f; color: #fde68a; }
+.type-light { background: #3f3f46; color: #f4f4f5; border: 1px solid #a1a1aa; }
 
 .dir-tag {
   font-family: var(--font-sans);
