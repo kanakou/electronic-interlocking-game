@@ -575,27 +575,59 @@
         }
         return { text: leg.approachTrack === 'BT1' || leg.approachTrack === 'BT2' ? `駅間走行 → ${leg.stationName}` : `${leg.stationName} 接近中`, cls: 'st-approaching' };
       case 'reversing':
-        return { text: '引上線 エンド交換中', cls: 'st-entering' };
+        return { text: '引上線停車中（エンド交換中）', cls: 'st-entering' };
       case 'held_home':
-        return { text: leg.isShuntReverse ? `引上線 ${leg.homeSignal} 入換待` : `${leg.stationName} 場内停止`, cls: leg.isShuntReverse ? 'st-ready' : 'st-held' };
+        if (leg.isShuntReverse) {
+          if (leg.terminateInTrack) {
+            const targetHint = leg.trackRule === 'yard_freight'
+              ? `貨物庫入庫待ち（次:${leg.homeSignal}→貨物庫着）`
+              : `留置1番入庫待ち（次:${leg.homeSignal}→留置1着）`;
+            return { text: `引上線停車中・${targetHint}`, cls: 'st-ready' };
+          }
+          return { text: `引上線停車中・ホーム入換待ち（次:${leg.homeSignal}→2/3番着）`, cls: 'st-ready' };
+        }
+        return { text: `${leg.stationName} 場内停止`, cls: 'st-held' };
       case 'entering_throat':
-      case 'entering_track':
-        return { text: `${STATION.TRACKS[tr.assignedTrack].shortName} 進入中`, cls: 'st-entering' };
+      case 'entering_track': {
+        const tObj = STATION.TRACKS[tr.assignedTrack];
+        if (leg.terminateInTrack) {
+          return { text: `${tObj.shortName} 入庫進入中`, cls: 'st-entering' };
+        }
+        return { text: `${tObj.shortName} 進入中`, cls: 'st-entering' };
+      }
       case 'stopped': {
         const rem = Math.max(0, Math.ceil(leg.depTime - sim.simTime));
-        const label = leg.startParked ? '出庫待機' : '停車';
+        const label = leg.startParked ? '留置・出庫待機' : '停車';
         return { text: `${STATION.TRACKS[tr.assignedTrack].shortName} ${label} (${TIMETABLE.formatWait(rem)})`, cls: 'st-stopped' };
       }
       case 'ready_depart': {
         const late = Math.max(0, Math.floor(sim.simTime - leg.depTime));
         const suffix = late >= 30 ? ` +${TIMETABLE.formatWait(late)}` : '';
-        const action = leg.expectedNextBlock === 'HD1' ? '引上入換待' : '発車待';
-        return { text: `${STATION.TRACKS[tr.assignedTrack].shortName} ${action}${suffix}`, cls: 'st-ready' };
+        const tName = STATION.TRACKS[tr.assignedTrack].shortName;
+        const depSig = STATION.getDepartureSignalFor(tr.assignedTrack, tr.dir);
+        const sigStr = depSig ? depSig.id : '';
+        if (leg.startParked) {
+          const destExit = leg.expectedNextBlock === 'HD1' ? '引上線着▶' : (leg.expectedNextBlock === 'S2T' ? '桜2着' : '楓2着');
+          return { text: `${tName} 出庫待ち（次:${sigStr}→${destExit}）${suffix}`, cls: 'st-ready' };
+        }
+        if (leg.expectedNextBlock === 'HD1') {
+          return { text: `${tName} 引上入換待ち（次:${sigStr}→引上線着▶）${suffix}`, cls: 'st-ready' };
+        }
+        if (leg.expectedNextBlock === 'ST1' || leg.expectedNextBlock === 'KT3') {
+          const destExit = leg.expectedNextBlock === 'ST1' ? '◀桜車庫' : '楓留置▶';
+          return { text: `${tName} 入庫待ち（次:${sigStr}→${destExit}）${suffix}`, cls: 'st-ready' };
+        }
+        return { text: `${tName} 発車待${suffix}`, cls: 'st-ready' };
       }
       case 'departing_track':
       case 'departing_throat':
-      case 'exiting_block':
+      case 'exiting_block': {
+        const nextT = tr.activeNextBlock || leg.nextBlock;
+        if (nextT === 'HD1') return { text: '引上線へ入換中', cls: 'st-departing' };
+        if (STATION.TRACKS[nextT] && STATION.TRACKS[nextT].isDepot) return { text: `${STATION.TRACKS[nextT].shortName}へ入庫中`, cls: 'st-departing' };
+        if (STATION.TRACKS[nextT] && STATION.TRACKS[nextT].isPlatform) return { text: `${STATION.TRACKS[nextT].shortName}へ出庫中`, cls: 'st-departing' };
         return { text: tr.legIndex < tr.legs.length - 1 ? '駅間へ発車中' : '区間進出中', cls: 'st-departing' };
+      }
       case 'completed': {
         const limit = (sim.clockScale || 15) === 1 ? 15 : 60;
         return { text: tr.delaySec > limit ? `完了 (+${TIMETABLE.formatWait(tr.delaySec)})` : '定時完了', cls: 'st-done' };
