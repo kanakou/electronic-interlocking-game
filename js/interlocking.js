@@ -69,13 +69,16 @@ window.Interlocking = (function () {
       for (const active of Object.values(this.activeRoutes)) {
         const other = active.route;
 
-        // Shared throat track (11T / 12T / 21T / 22T)
-        if (other.throatTrack === route.throatTrack) {
-          const throatName = STATION.TRACKS[route.throatTrack].name;
+        // Shared throat track (checks all throat tracks in lockedTracks for crossover routes!)
+        const sharedThroat = route.lockedTracks.find(
+          (tid) => STATION.TRACKS[tid] && STATION.TRACKS[tid].isThroat && other.lockedTracks.includes(tid)
+        );
+        if (sharedThroat) {
+          const throatName = STATION.TRACKS[sharedThroat].name;
           return {
             ok: false,
             reason: `【競合進路鎖錠】${throatName}が他の開通進路（${other.name}）により鎖錠中のため、${route.name}は構成できません。`,
-            conflictTrack: route.throatTrack,
+            conflictTrack: sharedThroat,
             conflictRoute: other.id
           };
         }

@@ -369,7 +369,7 @@ window.TIMETABLE = (function () {
       const depot = cfg.startFromDepot;
       const pulloutTime = spawnTime;
       const directTrack = depot === 'ST1' ? 'S2T' : 'K2T';
-      const throat = depot === 'ST1' ? '11T' : '32T';
+      const throat = depot === 'ST1' ? '13T' : '34T';
       legs.push({
         station: depot === 'ST1' ? 'sakura' : 'kaede',
         stationName: depot === 'ST1' ? '桜町' : '楓川',
@@ -396,12 +396,12 @@ window.TIMETABLE = (function () {
     const downSpecs = [
       { st: 'sakura', name: '桜町', app: 'AT1', home: '1R', inT: '11T', outT: '12T', next: 'BT1', dwellMin: cfg.d0 ?? 2 },
       { st: 'shira', name: '白樺', app: 'BT1', home: '21R', inT: '21T', outT: '22T', next: 'BT2', dwellMin: cfg.d1 ?? 2.5 },
-      { st: 'kaede', name: '楓川', app: 'BT2', home: '31R', inT: '31T', outT: '32T', next: cfg.endInDepot === 'KT3' ? 'KT3' : 'AT2', dwellMin: cfg.d2 ?? 2 }
+      { st: 'kaede', name: '楓川', app: 'BT2', home: '31R', inT: '31T', outT: cfg.endInDepot === 'KT3' ? '34T' : '32T', next: cfg.endInDepot === 'KT3' ? 'KT3' : 'AT2', dwellMin: cfg.d2 ?? 2 }
     ];
     const upSpecs = [
       { st: 'kaede', name: '楓川', app: 'AT2', home: '32L', inT: '32T', outT: '31T', next: 'BT2', dwellMin: cfg.d0 ?? 2 },
       { st: 'shira', name: '白樺', app: 'BT2', home: '22L', inT: '22T', outT: '21T', next: 'BT1', dwellMin: cfg.d1 ?? 2.5 },
-      { st: 'sakura', name: '桜町', app: 'BT1', home: '2L', inT: '12T', outT: '11T', next: cfg.endInDepot === 'ST1' ? 'ST1' : 'AT1', dwellMin: cfg.d2 ?? 2 }
+      { st: 'sakura', name: '桜町', app: 'BT1', home: '2L', inT: '12T', outT: cfg.endInDepot === 'ST1' ? '13T' : '11T', next: cfg.endInDepot === 'ST1' ? 'ST1' : 'AT1', dwellMin: cfg.d2 ?? 2 }
     ];
     const specs = isDown ? downSpecs : upSpecs;
 

@@ -1130,12 +1130,17 @@ window.STAGES = (function () {
       AT1: { id: 'AT1', name: '西連絡線（AT1）', shortName: 'AT1', isApproach: true, segments: [{ x1: 24, y1: 140, x2: 106, y2: 140 }], labelPos: { x: 64, y: 160 } },
       ST1: { id: 'ST1', name: '桜町車庫（ST1）', shortName: '桜車庫', isDepot: true, segments: [{ x1: 24, y1: 232, x2: 106, y2: 232 }], labelPos: { x: 64, y: 218 } },
       '11T': {
-        id: '11T', name: '桜町西転てつ器区間（11T）', shortName: '11T', isThroat: true,
+        id: '11T', name: '桜町西本線転てつ器区間（11T）', shortName: '11T', isThroat: true,
         segments: [
           { x1: 106, y1: 140, x2: 186, y2: 140, branch: 'S1T' },
-          { x1: 128, y1: 140, x2: 166, y2: 232, branch: 'S2T' },
-          { x1: 106, y1: 232, x2: 186, y2: 232, branch: 'ST1' }
+          { x1: 128, y1: 140, x2: 166, y2: 232, branch: 'S2T' }
         ], labelPos: { x: 146, y: 102 }
+      },
+      '13T': {
+        id: '13T', name: '桜町車庫入換区間（13T）', shortName: '13T', isThroat: true,
+        segments: [
+          { x1: 106, y1: 232, x2: 186, y2: 232, branch: 'ST1' }
+        ], labelPos: { x: 130, y: 254 }
       },
       S1T: { id: 'S1T', name: '桜町 1番線（S1T）', shortName: '桜1番', isPlatform: true, segments: [{ x1: 186, y1: 140, x2: 374, y2: 140 }], labelPos: { x: 214, y: 158 } },
       S2T: { id: 'S2T', name: '桜町 2番線（S2T）', shortName: '桜2番', isPlatform: true, segments: [{ x1: 186, y1: 232, x2: 374, y2: 232 }], labelPos: { x: 214, y: 252 } },
@@ -1187,19 +1192,24 @@ window.STAGES = (function () {
       K1T: { id: 'K1T', name: '楓川 1番線（K1T）', shortName: '楓1番', isPlatform: true, segments: [{ x1: 1186, y1: 140, x2: 1374, y2: 140 }], labelPos: { x: 1214, y: 158 } },
       K2T: { id: 'K2T', name: '楓川 2番線（K2T）', shortName: '楓2番', isPlatform: true, segments: [{ x1: 1186, y1: 232, x2: 1374, y2: 232 }], labelPos: { x: 1214, y: 252 } },
       '32T': {
-        id: '32T', name: '楓川東転てつ器区間（32T）', shortName: '32T', isThroat: true,
+        id: '32T', name: '楓川東本線転てつ器区間（32T）', shortName: '32T', isThroat: true,
         segments: [
           { x1: 1374, y1: 140, x2: 1454, y2: 140, branch: 'K1T' },
-          { x1: 1394, y1: 232, x2: 1432, y2: 140, branch: 'K2T' },
-          { x1: 1374, y1: 232, x2: 1454, y2: 232, branch: 'KT3' }
+          { x1: 1394, y1: 232, x2: 1432, y2: 140, branch: 'K2T' }
         ], labelPos: { x: 1414, y: 102 }
+      },
+      '34T': {
+        id: '34T', name: '楓川留置入換区間（34T）', shortName: '34T', isThroat: true,
+        segments: [
+          { x1: 1374, y1: 232, x2: 1454, y2: 232, branch: 'KT3' }
+        ], labelPos: { x: 1428, y: 254 }
       },
       AT2: { id: 'AT2', name: '青葉方接近軌道（AT2）', shortName: 'AT2', isApproach: true, segments: [{ x1: 1454, y1: 140, x2: 1536, y2: 140 }], labelPos: { x: 1496, y: 160 } },
       KT3: { id: 'KT3', name: '楓川留置線（KT3）', shortName: '楓留置', isDepot: true, segments: [{ x1: 1454, y1: 232, x2: 1536, y2: 232 }], labelPos: { x: 1496, y: 218 } }
     },
     TURNOUTS: {
       '11': { id: '11', name: '桜11号転てつ器', track: '11T', x: 128, y: 140, normalEnd: { x: 148, y: 140 }, reverseEnd: { x: 140, y: 162 }, labelPos: { x: 120, y: 160 } },
-      '13': { id: '13', name: '桜13号車庫転てつ器', track: '11T', x: 166, y: 232, normalEnd: { x: 146, y: 232 }, reverseEnd: { x: 156, y: 210 }, labelPos: { x: 160, y: 254 } },
+      '13': { id: '13', name: '桜13号車庫転てつ器', track: '13T', x: 166, y: 232, normalEnd: { x: 146, y: 232 }, reverseEnd: { x: 156, y: 210 }, labelPos: { x: 166, y: 254 } },
       '12': { id: '12', name: '桜12号転てつ器', track: '12T', x: 432, y: 140, normalEnd: { x: 412, y: 140 }, reverseEnd: { x: 420, y: 162 }, labelPos: { x: 436, y: 160 } },
       '21': { id: '21', name: '白21号転てつ器', track: '21T', x: 626, y: 140, normalEnd: { x: 646, y: 140 }, reverseEnd: { x: 636, y: 162 }, labelPos: { x: 618, y: 160 } },
       '23': { id: '23', name: '白23号貨物転てつ器', track: '21T', x: 654, y: 232, normalEnd: { x: 674, y: 232 }, reverseEnd: { x: 666, y: 254 }, labelPos: { x: 642, y: 252 } },
@@ -1207,7 +1217,7 @@ window.STAGES = (function () {
       '24': { id: '24', name: '白24号貨物転てつ器', track: '22T', x: 906, y: 232, normalEnd: { x: 886, y: 232 }, reverseEnd: { x: 894, y: 254 }, labelPos: { x: 918, y: 252 } },
       '31': { id: '31', name: '楓31号転てつ器', track: '31T', x: 1128, y: 140, normalEnd: { x: 1148, y: 140 }, reverseEnd: { x: 1140, y: 162 }, labelPos: { x: 1120, y: 160 } },
       '32': { id: '32', name: '楓32号転てつ器', track: '32T', x: 1432, y: 140, normalEnd: { x: 1412, y: 140 }, reverseEnd: { x: 1420, y: 162 }, labelPos: { x: 1440, y: 160 } },
-      '34': { id: '34', name: '楓34号留置転てつ器', track: '32T', x: 1394, y: 232, normalEnd: { x: 1414, y: 232 }, reverseEnd: { x: 1404, y: 210 }, labelPos: { x: 1396, y: 254 } }
+      '34': { id: '34', name: '楓34号留置転てつ器', track: '34T', x: 1394, y: 232, normalEnd: { x: 1414, y: 232 }, reverseEnd: { x: 1404, y: 210 }, labelPos: { x: 1392, y: 254 } }
     },
     SIGNALS: {
       // 桜町駅
@@ -1256,17 +1266,17 @@ window.STAGES = (function () {
       'EXIT-KT3': { id: 'EXIT-KT3', label: '楓留置▶', targetTrack: 'KT3', x: 1496, y: 368 }
     },
     ROUTES: {
-      // 桜町駅
+      // 桜町駅 (11T=本線側 / 13T=車庫側を分離し、車庫入換と本線1番発着を独立並行可能に！)
       '1R-S1T': { id: '1R-S1T', name: '桜町 1R → 1番線', signal: '1R', exitBtn: 'EXIT-S1T', kind: 'home', dir: 'R', fromTrack: 'AT1', throatTrack: '11T', destTrack: 'S1T', lockedTracks: ['11T', 'S1T'], turnouts: { '11': 'N' }, polyline: [[106, 140], [186, 140], [374, 140]] },
-      '1R-S2T': { id: '1R-S2T', name: '桜町 1R → 2番線', signal: '1R', exitBtn: 'EXIT-S2T', kind: 'home', dir: 'R', fromTrack: 'AT1', throatTrack: '11T', destTrack: 'S2T', lockedTracks: ['11T', 'S2T'], turnouts: { '11': 'R', '13': 'R' }, polyline: [[106, 140], [128, 140], [166, 232], [186, 232], [374, 232]] },
-      '13R-S2T': { id: '13R-S2T', name: '桜町 13R → 2番線（出庫入換）', signal: '13R', exitBtn: 'EXIT-S2T', kind: 'departure', dir: 'R', fromTrack: 'ST1', throatTrack: '11T', destTrack: 'S2T', lockedTracks: ['11T', 'S2T'], turnouts: { '13': 'N' }, polyline: [[106, 232], [186, 232], [374, 232]] },
+      '1R-S2T': { id: '1R-S2T', name: '桜町 1R → 2番線', signal: '1R', exitBtn: 'EXIT-S2T', kind: 'home', dir: 'R', fromTrack: 'AT1', throatTrack: '11T', destTrack: 'S2T', lockedTracks: ['11T', '13T', 'S2T'], turnouts: { '11': 'R', '13': 'R' }, polyline: [[106, 140], [128, 140], [166, 232], [186, 232], [374, 232]] },
+      '13R-S2T': { id: '13R-S2T', name: '桜町 13R → 2番線（出庫入換）', signal: '13R', exitBtn: 'EXIT-S2T', kind: 'departure', dir: 'R', fromTrack: 'ST1', throatTrack: '13T', destTrack: 'S2T', lockedTracks: ['13T', 'S2T'], turnouts: { '13': 'N' }, polyline: [[106, 232], [186, 232], [374, 232]] },
       '2L-S1T': { id: '2L-S1T', name: '桜町 2L → 1番線', signal: '2L', exitBtn: 'EXIT-S1T', kind: 'home', dir: 'L', fromTrack: 'BT1', throatTrack: '12T', destTrack: 'S1T', lockedTracks: ['12T', 'S1T'], turnouts: { '12': 'N' }, polyline: [[454, 140], [374, 140], [186, 140]] },
       '2L-S2T': { id: '2L-S2T', name: '桜町 2L → 2番線', signal: '2L', exitBtn: 'EXIT-S2T', kind: 'home', dir: 'L', fromTrack: 'BT1', throatTrack: '12T', destTrack: 'S2T', lockedTracks: ['12T', 'S2T'], turnouts: { '12': 'R' }, polyline: [[454, 140], [432, 140], [374, 232], [186, 232]] },
       '3R-BT1': { id: '3R-BT1', name: '桜町 3R → 白樺へ（BT1）', signal: '3R', exitBtn: 'EXIT-BT1-R', kind: 'departure', dir: 'R', fromTrack: 'S1T', throatTrack: '12T', destTrack: 'BT1', lockedTracks: ['12T', 'BT1'], turnouts: { '12': 'N' }, polyline: [[374, 140], [454, 140], [606, 140]] },
       '5R-BT1': { id: '5R-BT1', name: '桜町 5R → 白樺へ（BT1）', signal: '5R', exitBtn: 'EXIT-BT1-R', kind: 'departure', dir: 'R', fromTrack: 'S2T', throatTrack: '12T', destTrack: 'BT1', lockedTracks: ['12T', 'BT1'], turnouts: { '12': 'R' }, polyline: [[374, 232], [432, 140], [454, 140], [606, 140]] },
       '4L-UP': { id: '4L-UP', name: '桜町 4L → 西連絡線', signal: '4L', exitBtn: 'EXIT-UP', kind: 'departure', dir: 'L', fromTrack: 'S1T', throatTrack: '11T', destTrack: 'AT1', lockedTracks: ['11T', 'AT1'], turnouts: { '11': 'N' }, polyline: [[186, 140], [106, 140], [24, 140]] },
-      '6L-UP': { id: '6L-UP', name: '桜町 6L → 西連絡線', signal: '6L', exitBtn: 'EXIT-UP', kind: 'departure', dir: 'L', fromTrack: 'S2T', throatTrack: '11T', destTrack: 'AT1', lockedTracks: ['11T', 'AT1'], turnouts: { '11': 'R', '13': 'R' }, polyline: [[186, 232], [166, 232], [128, 140], [106, 140], [24, 140]] },
-      '6L-ST1': { id: '6L-ST1', name: '桜町 6L → 車庫（入庫入換）', signal: '6L', exitBtn: 'EXIT-ST1', kind: 'departure', dir: 'L', fromTrack: 'S2T', throatTrack: '11T', destTrack: 'ST1', lockedTracks: ['11T', 'ST1'], turnouts: { '13': 'N' }, polyline: [[186, 232], [106, 232], [24, 232]] },
+      '6L-UP': { id: '6L-UP', name: '桜町 6L → 西連絡線', signal: '6L', exitBtn: 'EXIT-UP', kind: 'departure', dir: 'L', fromTrack: 'S2T', throatTrack: '11T', destTrack: 'AT1', lockedTracks: ['11T', '13T', 'AT1'], turnouts: { '11': 'R', '13': 'R' }, polyline: [[186, 232], [166, 232], [128, 140], [106, 140], [24, 140]] },
+      '6L-ST1': { id: '6L-ST1', name: '桜町 6L → 車庫（入庫入換）', signal: '6L', exitBtn: 'EXIT-ST1', kind: 'departure', dir: 'L', fromTrack: 'S2T', throatTrack: '13T', destTrack: 'ST1', lockedTracks: ['13T', 'ST1'], turnouts: { '13': 'N' }, polyline: [[186, 232], [106, 232], [24, 232]] },
 
       // 白樺駅
       '21R-1T': { id: '21R-1T', name: '白樺 21R → 1番線', signal: '21R', exitBtn: 'EXIT-1T', kind: 'home', dir: 'R', fromTrack: 'BT1', throatTrack: '21T', destTrack: '1T', lockedTracks: ['21T', '1T'], turnouts: { '21': 'N' }, polyline: [[606, 140], [686, 140], [874, 140]] },
@@ -1282,15 +1292,15 @@ window.STAGES = (function () {
       '26L-BT1': { id: '26L-BT1', name: '白樺 26L → 桜町へ（BT1）', signal: '26L', exitBtn: 'EXIT-BT1-L', kind: 'departure', dir: 'L', fromTrack: '2T', throatTrack: '21T', destTrack: 'BT1', lockedTracks: ['21T', 'BT1'], turnouts: { '21': 'R', '23': 'N' }, polyline: [[686, 232], [654, 232], [626, 140], [606, 140], [454, 140]] },
       '28L-BT1': { id: '28L-BT1', name: '白樺 28L → 桜町へ（BT1）', signal: '28L', exitBtn: 'EXIT-BT1-L', kind: 'departure', dir: 'L', fromTrack: '3T', throatTrack: '21T', destTrack: 'BT1', lockedTracks: ['21T', 'BT1'], turnouts: { '21': 'R', '23': 'R' }, polyline: [[686, 326], [654, 232], [626, 140], [606, 140], [454, 140]] },
 
-      // 楓川駅
+      // 楓川駅 (32T=本線側 / 34T=留置側を分離)
       '31R-K1T': { id: '31R-K1T', name: '楓川 31R → 1番線', signal: '31R', exitBtn: 'EXIT-K1T', kind: 'home', dir: 'R', fromTrack: 'BT2', throatTrack: '31T', destTrack: 'K1T', lockedTracks: ['31T', 'K1T'], turnouts: { '31': 'N' }, polyline: [[1106, 140], [1186, 140], [1374, 140]] },
       '31R-K2T': { id: '31R-K2T', name: '楓川 31R → 2番線', signal: '31R', exitBtn: 'EXIT-K2T', kind: 'home', dir: 'R', fromTrack: 'BT2', throatTrack: '31T', destTrack: 'K2T', lockedTracks: ['31T', 'K2T'], turnouts: { '31': 'R' }, polyline: [[1106, 140], [1128, 140], [1186, 232], [1374, 232]] },
       '32L-K1T': { id: '32L-K1T', name: '楓川 32L → 1番線', signal: '32L', exitBtn: 'EXIT-K1T', kind: 'home', dir: 'L', fromTrack: 'AT2', throatTrack: '32T', destTrack: 'K1T', lockedTracks: ['32T', 'K1T'], turnouts: { '32': 'N' }, polyline: [[1454, 140], [1374, 140], [1186, 140]] },
-      '32L-K2T': { id: '32L-K2T', name: '楓川 32L → 2番線', signal: '32L', exitBtn: 'EXIT-K2T', kind: 'home', dir: 'L', fromTrack: 'AT2', throatTrack: '32T', destTrack: 'K2T', lockedTracks: ['32T', 'K2T'], turnouts: { '32': 'R', '34': 'R' }, polyline: [[1454, 140], [1432, 140], [1394, 232], [1374, 232], [1186, 232]] },
-      '38L-K2T': { id: '38L-K2T', name: '楓川 38L → 2番線（出庫入換）', signal: '38L', exitBtn: 'EXIT-K2T', kind: 'departure', dir: 'L', fromTrack: 'KT3', throatTrack: '32T', destTrack: 'K2T', lockedTracks: ['32T', 'K2T'], turnouts: { '34': 'N' }, polyline: [[1454, 232], [1374, 232], [1186, 232]] },
+      '32L-K2T': { id: '32L-K2T', name: '楓川 32L → 2番線', signal: '32L', exitBtn: 'EXIT-K2T', kind: 'home', dir: 'L', fromTrack: 'AT2', throatTrack: '32T', destTrack: 'K2T', lockedTracks: ['32T', '34T', 'K2T'], turnouts: { '32': 'R', '34': 'R' }, polyline: [[1454, 140], [1432, 140], [1394, 232], [1374, 232], [1186, 232]] },
+      '38L-K2T': { id: '38L-K2T', name: '楓川 38L → 2番線（出庫入換）', signal: '38L', exitBtn: 'EXIT-K2T', kind: 'departure', dir: 'L', fromTrack: 'KT3', throatTrack: '34T', destTrack: 'K2T', lockedTracks: ['34T', 'K2T'], turnouts: { '34': 'N' }, polyline: [[1454, 232], [1374, 232], [1186, 232]] },
       '33R-DOWN': { id: '33R-DOWN', name: '楓川 33R → 青葉方', signal: '33R', exitBtn: 'EXIT-DOWN', kind: 'departure', dir: 'R', fromTrack: 'K1T', throatTrack: '32T', destTrack: 'AT2', lockedTracks: ['32T', 'AT2'], turnouts: { '32': 'N' }, polyline: [[1374, 140], [1454, 140], [1536, 140]] },
-      '35R-DOWN': { id: '35R-DOWN', name: '楓川 35R → 青葉方', signal: '35R', exitBtn: 'EXIT-DOWN', kind: 'departure', dir: 'R', fromTrack: 'K2T', throatTrack: '32T', destTrack: 'AT2', lockedTracks: ['32T', 'AT2'], turnouts: { '32': 'R', '34': 'R' }, polyline: [[1374, 232], [1394, 232], [1432, 140], [1454, 140], [1536, 140]] },
-      '35R-KT3': { id: '35R-KT3', name: '楓川 35R → 留置線（入庫入換）', signal: '35R', exitBtn: 'EXIT-KT3', kind: 'departure', dir: 'R', fromTrack: 'K2T', throatTrack: '32T', destTrack: 'KT3', lockedTracks: ['32T', 'KT3'], turnouts: { '34': 'N' }, polyline: [[1374, 232], [1454, 232], [1536, 232]] },
+      '35R-DOWN': { id: '35R-DOWN', name: '楓川 35R → 青葉方', signal: '35R', exitBtn: 'EXIT-DOWN', kind: 'departure', dir: 'R', fromTrack: 'K2T', throatTrack: '32T', destTrack: 'AT2', lockedTracks: ['32T', '34T', 'AT2'], turnouts: { '32': 'R', '34': 'R' }, polyline: [[1374, 232], [1394, 232], [1432, 140], [1454, 140], [1536, 140]] },
+      '35R-KT3': { id: '35R-KT3', name: '楓川 35R → 留置線（入庫入換）', signal: '35R', exitBtn: 'EXIT-KT3', kind: 'departure', dir: 'R', fromTrack: 'K2T', throatTrack: '34T', destTrack: 'KT3', lockedTracks: ['34T', 'KT3'], turnouts: { '34': 'N' }, polyline: [[1374, 232], [1454, 232], [1536, 232]] },
       '34L-BT2': { id: '34L-BT2', name: '楓川 34L → 白樺へ（BT2）', signal: '34L', exitBtn: 'EXIT-BT2-L', kind: 'departure', dir: 'L', fromTrack: 'K1T', throatTrack: '31T', destTrack: 'BT2', lockedTracks: ['31T', 'BT2'], turnouts: { '31': 'N' }, polyline: [[1186, 140], [1106, 140], [954, 140]] },
       '36L-BT2': { id: '36L-BT2', name: '楓川 36L → 白樺へ（BT2）', signal: '36L', exitBtn: 'EXIT-BT2-L', kind: 'departure', dir: 'L', fromTrack: 'K2T', throatTrack: '31T', destTrack: 'BT2', lockedTracks: ['31T', 'BT2'], turnouts: { '31': 'R' }, polyline: [[1186, 232], [1128, 140], [1106, 140], [954, 140]] }
     },
@@ -1310,8 +1320,8 @@ window.STAGES = (function () {
       if (trackId === 'K1T') return dir === 'R' ? [[1186, 140], [1374, 140]] : [[1374, 140], [1186, 140]];
       if (trackId === 'K2T') return dir === 'R' ? [[1186, 232], [1374, 232]] : [[1374, 232], [1186, 232]];
 
+      if (trackId === '13T') return dir === 'R' ? [[106, 232], [186, 232]] : [[186, 232], [106, 232]];
       if (trackId === '11T') {
-        if (viaTrack === 'ST1') return dir === 'R' ? [[106, 232], [186, 232]] : [[186, 232], [106, 232]];
         if (viaTrack === 'S2T') return dir === 'R' ? [[106, 140], [128, 140], [166, 232], [186, 232]] : [[186, 232], [166, 232], [128, 140], [106, 140]];
         return dir === 'R' ? [[106, 140], [186, 140]] : [[186, 140], [106, 140]];
       }
@@ -1327,8 +1337,8 @@ window.STAGES = (function () {
         return dir === 'R' ? [[874, 140], [954, 140]] : [[954, 140], [874, 140]];
       }
       if (trackId === '31T') return (viaTrack === 'K2T') ? (dir === 'R' ? [[1106, 140], [1128, 140], [1186, 232]] : [[1186, 232], [1128, 140], [1106, 140]]) : (dir === 'R' ? [[1106, 140], [1186, 140]] : [[1186, 140], [1106, 140]]);
+      if (trackId === '34T') return dir === 'R' ? [[1374, 232], [1454, 232]] : [[1454, 232], [1374, 232]];
       if (trackId === '32T') {
-        if (viaTrack === 'KT3') return dir === 'R' ? [[1374, 232], [1454, 232]] : [[1454, 232], [1374, 232]];
         if (viaTrack === 'K2T') return dir === 'R' ? [[1374, 232], [1394, 232], [1432, 140], [1454, 140]] : [[1454, 140], [1432, 140], [1394, 232], [1374, 232]];
         return dir === 'R' ? [[1374, 140], [1454, 140]] : [[1454, 140], [1374, 140]];
       }
