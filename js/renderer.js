@@ -470,27 +470,22 @@ window.Renderer = (function () {
       const il = sim.interlocking;
       const now = performance.now();
 
-      // 1. Update Turnouts (with smooth throw animation when transitioning N <-> R)
+      // 1. Update Turnouts (realistic unlit/dark indication during throw, then crisp snap when locked)
       const turnoutAnim = (uiState && uiState.turnoutAnim) || {};
       const routeClearingUntil = (uiState && uiState.routeClearingUntil) || {};
-      const blinkOn = Math.floor(now / 140) % 2 === 0;
 
       Object.entries(this.turnoutNodes).forEach(([id, node]) => {
         const pos = il.turnouts[id] || 'N';
         const anim = turnoutAnim[id];
         if (anim && now < anim.endMs) {
-          const raw = Math.max(0, Math.min(1, (now - anim.startMs) / Math.max(1, anim.endMs - anim.startMs)));
-          const t = raw * raw * (3 - 2 * raw); // smoothstep
-          const fromEnd = anim.from === 'N' ? node.def.normalEnd : node.def.reverseEnd;
-          const toEnd = anim.to === 'N' ? node.def.normalEnd : node.def.reverseEnd;
-          const x2 = fromEnd.x + (toEnd.x - fromEnd.x) * t;
-          const y2 = fromEnd.y + (toEnd.y - fromEnd.y) * t;
-          node.blade.setAttribute('x2', x2.toFixed(1));
-          node.blade.setAttribute('y2', y2.toFixed(1));
-          node.blade.setAttribute('stroke', blinkOn ? '#fbbf24' : '#f97316');
-          node.label.textContent = `${id}⇄`;
-          node.label.setAttribute('fill', blinkOn ? '#fef08a' : '#fdba74');
-          node.tagBg.setAttribute('stroke', '#f59e0b');
+          // Real interlocking panel: indication goes dark (無表示) while point is in transit
+          const prevEnd = anim.from === 'N' ? node.def.normalEnd : node.def.reverseEnd;
+          node.blade.setAttribute('x2', prevEnd.x);
+          node.blade.setAttribute('y2', prevEnd.y);
+          node.blade.setAttribute('stroke', '#556e6c');
+          node.label.textContent = `${id}-`;
+          node.label.setAttribute('fill', '#7d9795');
+          node.tagBg.setAttribute('stroke', '#4e6664');
         } else {
           const end = pos === 'N' ? node.def.normalEnd : node.def.reverseEnd;
           node.blade.setAttribute('x2', end.x);
@@ -522,32 +517,21 @@ window.Renderer = (function () {
         });
       }
 
-      // 3. Render Locked Routes (Glowing White Optical Bar — 進路開通・白線点灯 / 転換中は点滅)
+      // 3. Render Locked Routes (Glowing White Optical Bar — 進路開通・白線点灯; unlit while points are still throwing)
       this.layers.locked.innerHTML = '';
       Object.values(il.activeRoutes).forEach((ar) => {
-        const pts = ar.route.polyline.map((p) => p.join(',')).join(' ');
         const isThrowing = routeClearingUntil[ar.route.id] && now < routeClearingUntil[ar.route.id];
-        if (isThrowing) {
-          this.layers.locked.appendChild(el('polyline', {
-            points: pts,
-            fill: 'none',
-            stroke: blinkOn ? '#fef08a' : '#e2e8f0',
-            'stroke-width': 5.8,
-            'stroke-dasharray': '10 6',
-            'stroke-linecap': 'butt',
-            'stroke-linejoin': 'round'
-          }));
-        } else {
-          this.layers.locked.appendChild(el('polyline', {
-            points: pts,
-            fill: 'none',
-            stroke: '#ffffff',
-            'stroke-width': 6.8,
-            'stroke-linecap': 'butt',
-            'stroke-linejoin': 'round',
-            filter: 'url(#glow-white)'
-          }));
-        }
+        if (isThrowing) return;
+        const pts = ar.route.polyline.map((p) => p.join(',')).join(' ');
+        this.layers.locked.appendChild(el('polyline', {
+          points: pts,
+          fill: 'none',
+          stroke: '#ffffff',
+          'stroke-width': 6.8,
+          'stroke-linecap': 'butt',
+          'stroke-linejoin': 'round',
+          filter: 'url(#glow-white)'
+        }));
       });
 
       // 4. Render Occupied Tracks (Glowing Red Optical Bar — 軌道在線・赤点灯)
@@ -608,12 +592,12 @@ window.Renderer = (function () {
           node.greenLens.removeAttribute('filter');
         }
 
-        const borderColor = isSelected ? '#fef08a' : isThrowing ? '#fbbf24' : aspect === 'G' ? '#4ade80' : '#c5dad8';
+        const borderColor = isSelected ? '#fef08a' : aspect === 'G' ? '#4ade80' : '#c5dad8';
         node.box.setAttribute('stroke', borderColor);
-        node.box.setAttribute('stroke-width', isSelected || isThrowing ? 2.4 : 1.5);
-        node.leader.setAttribute('stroke', isSelected ? '#fef08a' : isThrowing ? '#fbbf24' : aspect === 'G' ? '#4ade80' : 'rgba(220, 238, 236, 0.55)');
-        node.plate.setAttribute('stroke', isSelected ? '#fef08a' : isThrowing ? '#fbbf24' : aspect === 'G' ? '#4ade80' : '#9db6b3');
-        node.sigLabel.setAttribute('fill', isSelected ? '#fef08a' : isThrowing ? '#fde047' : aspect === 'G' ? '#86efac' : '#f1f7f6');
+        node.box.setAttribute('stroke-width', isSelected ? 2.4 : 1.5);
+        node.leader.setAttribute('stroke', isSelected ? '#fef08a' : aspect === 'G' ? '#4ade80' : 'rgba(220, 238, 236, 0.55)');
+        node.plate.setAttribute('stroke', isSelected ? '#fef08a' : aspect === 'G' ? '#4ade80' : '#9db6b3');
+        node.sigLabel.setAttribute('fill', isSelected ? '#fef08a' : aspect === 'G' ? '#86efac' : '#f1f7f6');
       });
 
       // 6. Update Entrance & Exit Button States

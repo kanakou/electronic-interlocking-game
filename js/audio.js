@@ -95,38 +95,37 @@ window.SOUND = (function () {
       playTone(980, 0.04, 'triangle', 0.065, 0.028);
     },
     turnoutMove(durationSec = 0.72) {
-      // Electric point machine motor whir + final mechanical lock clack (ウィーン…ガチャン)
+      // Subtle control-room electromagnetic relay clicks (継電器リレー動作音：カチッ…カチッ)
       const c = ensureCtx();
       if (!c) return;
-      const now = c.currentTime;
       const dur = Math.max(0.25, durationSec);
+      const clickAt = (delay, freq, gainVal) => {
+        const now = c.currentTime + delay;
+        const osc = c.createOscillator();
+        const filter = c.createBiquadFilter();
+        const gain = c.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now);
+        osc.frequency.exponentialRampToValueAtTime(freq * 0.45, now + 0.018);
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(1600, now);
+        filter.Q.setValueAtTime(1.8, now);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(gainVal, now + 0.002);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.022);
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(c.destination);
+        osc.start(now);
+        osc.stop(now + 0.026);
+      };
 
-      const filter = c.createBiquadFilter();
-      filter.type = 'bandpass';
-      filter.frequency.setValueAtTime(340, now);
-      filter.Q.setValueAtTime(2.2, now);
-
-      const gain = c.createGain();
-      gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.linearRampToValueAtTime(0.055, now + 0.06);
-      gain.gain.setValueAtTime(0.05, now + dur - 0.1);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + dur - 0.02);
-
-      const osc = c.createOscillator();
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(125, now);
-      osc.frequency.linearRampToValueAtTime(155, now + dur * 0.65);
-      osc.frequency.linearRampToValueAtTime(140, now + dur - 0.04);
-
-      osc.connect(filter);
-      filter.connect(gain);
-      gain.connect(c.destination);
-      osc.start(now);
-      osc.stop(now + dur);
-
-      // Final lock clack (鎖錠音: ガチャン)
-      playTone(260, 0.045, 'square', 0.06, dur - 0.04);
-      playTone(760, 0.055, 'triangle', 0.05, dur - 0.01);
+      // Initial control relay pull-in (WCR/WR励磁: カチッ)
+      clickAt(0.0, 1450, 0.055);
+      clickAt(0.032, 1180, 0.035);
+      // Final indication relay lock-in (WP/KR照査完了: カチッ)
+      clickAt(dur - 0.03, 1320, 0.05);
+      clickAt(dur, 1680, 0.06);
     },
     routeSet() {
       // Crisp 2-tone confirmation chime
