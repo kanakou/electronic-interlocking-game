@@ -21,6 +21,7 @@
     btnPause: document.getElementById('btn-pause'),
     speedBtns: Array.from(document.querySelectorAll('.speed-btn')),
     btnSound: document.getElementById('btn-sound'),
+    btnRestart: document.getElementById('btn-restart'),
     btnShiftMenu: document.getElementById('btn-shift-menu'),
     btnHelp: document.getElementById('btn-help'),
     btnCancelMode: document.getElementById('btn-cancel-mode'),
@@ -687,6 +688,11 @@
     SOUND.setEnabled(next);
     dom.btnSound.textContent = next ? '🔊 音' : '🔇 消音';
     if (next) SOUND.click();
+  });
+
+  dom.btnRestart.addEventListener('click', () => {
+    SOUND.click();
+    startShift(sim.shiftId, sim.stageId);
   });
 
   dom.btnCancelMode.addEventListener('click', () => {
