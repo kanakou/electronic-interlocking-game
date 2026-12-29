@@ -8,7 +8,7 @@ window.Simulation = (function () {
       this.reset('noon');
     }
 
-    reset(shiftId, stageId, clockMode) {
+    reset(shiftId, stageId, clockMode, hardMode) {
       const targetStage = stageId || STATION.id || 'stage1';
       STATION.setStage(targetStage);
       this.stageId = STATION.id;
@@ -17,6 +17,7 @@ window.Simulation = (function () {
       this.shiftName = built.shift.name;
       this.clockMode = built.clockMode;
       this.clockScale = built.clockScale;
+      this.hardMode = !!hardMode;
       const schedule = built.trains;
       this.startSec = built.startSec;
       this.simTime = this.startSec;

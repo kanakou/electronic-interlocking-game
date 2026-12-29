@@ -16,6 +16,7 @@
     clock: document.getElementById('sim-clock'),
     shiftBadge: document.getElementById('shift-badge'),
     clockModePill: document.getElementById('clock-mode-pill'),
+    hardModePill: document.getElementById('hard-mode-pill'),
     hudScore: document.getElementById('hud-score'),
     hudProgress: document.getElementById('hud-progress'),
     sysLed: document.getElementById('sys-led'),
@@ -47,6 +48,7 @@
     turnoutKnobsRow: document.getElementById('turnout-knobs-row'),
     stageGrid: document.getElementById('stage-grid'),
     clockModeBtns: Array.from(document.querySelectorAll('.clock-mode-btn')),
+    chkHardMode: document.getElementById('chk-hard-mode'),
 
     // Modals
     modalShift: document.getElementById('modal-shift'),
@@ -271,7 +273,17 @@
     return 'N';
   }
 
+  function guardPausedHardMode() {
+    if (sim.hardMode && sim.paused) {
+      SOUND.lockedError();
+      setStatusMessage('error', '操作不可', '一時停止中は操作できません。再開してから進路・転てつ器を操作してください。');
+      return true;
+    }
+    return false;
+  }
+
   function handleLeverTurn(lvr, targetPos) {
+    if (guardPausedHardMode()) return;
     if (targetPos === 'N') {
       // Return to Normal (定位): deselect or cancel active route on either side
       const activeSig =
@@ -321,6 +333,7 @@
   }
 
   function handleTurnoutKnobClick(turnoutId) {
+    if (guardPausedHardMode()) return;
     const res = interlocking.toggleTurnoutManual(turnoutId);
     if (res.ok) {
       SOUND.knobTurn();
@@ -388,6 +401,7 @@
 
   // ===== NX Button Interaction =====
   function handleEntranceClick(signalId) {
+    if (guardPausedHardMode()) return;
     const sig = STATION.SIGNALS[signalId];
     if (!sig) return;
 
@@ -435,6 +449,7 @@
   }
 
   function handleExitClick(exitId) {
+    if (guardPausedHardMode()) return;
     if (uiState.cancelMode) {
       setCancelMode(false);
       return;
@@ -568,6 +583,7 @@
     dom.topClockBtns.forEach((b) => {
       b.classList.toggle('active', b.dataset.topClock === sim.clockMode);
     });
+    dom.hardModePill.hidden = !sim.hardMode;
     dom.hudScore.textContent = String(sim.stats.score);
     dom.hudProgress.textContent = `${sim.stats.completedCount}/${sim.trains.length}`;
 
@@ -630,13 +646,15 @@
     dom.thCol5.textContent = stage.timetableHeaders.col5;
   }
 
-  function startShift(shiftId, stageId, clockMode) {
+  function startShift(shiftId, stageId, clockMode, hardMode) {
     const targetStage = stageId || sim.stageId || 'stage1';
     const stageDef = STAGES[targetStage] || STAGES.stage1;
     const targetMode = clockMode || stageDef.defaultClockMode || 'game';
-    sim.reset(shiftId, targetStage, targetMode);
+    const targetHard = typeof hardMode === 'boolean' ? hardMode : !!sim.hardMode;
+    sim.reset(shiftId, targetStage, targetMode, targetHard);
     modalSelectedStageId = sim.stageId;
     modalSelectedClockMode = sim.clockMode;
+    if (dom.chkHardMode) dom.chkHardMode.checked = sim.hardMode;
     uiState.selectedSignal = null;
     uiState.hoverSignal = null;
     setCancelMode(false);
@@ -734,7 +752,7 @@
 
   dom.btnRestart.addEventListener('click', () => {
     SOUND.click();
-    startShift(sim.shiftId, sim.stageId, sim.clockMode);
+    startShift(sim.shiftId, sim.stageId, sim.clockMode, sim.hardMode);
   });
 
   dom.clockModeBtns.forEach((btn) => {
@@ -746,6 +764,7 @@
   });
 
   dom.btnCancelMode.addEventListener('click', () => {
+    if (guardPausedHardMode()) return;
     SOUND.click();
     setCancelMode(!uiState.cancelMode);
   });
@@ -765,6 +784,7 @@
     SOUND.click();
     modalSelectedStageId = sim.stageId;
     modalSelectedClockMode = sim.clockMode;
+    if (dom.chkHardMode) dom.chkHardMode.checked = sim.hardMode;
     buildStageSelector();
     dom.modalShift.hidden = false;
   });
@@ -776,13 +796,14 @@
   dom.shiftOptions.forEach((btn) => {
     btn.addEventListener('click', () => {
       SOUND.click();
-      startShift(btn.dataset.shift, modalSelectedStageId, modalSelectedClockMode);
+      const hard = dom.chkHardMode ? dom.chkHardMode.checked : false;
+      startShift(btn.dataset.shift, modalSelectedStageId, modalSelectedClockMode, hard);
     });
   });
 
   dom.btnRetryShift.addEventListener('click', () => {
     SOUND.click();
-    startShift(sim.shiftId, sim.stageId, sim.clockMode);
+    startShift(sim.shiftId, sim.stageId, sim.clockMode, sim.hardMode);
   });
 
   dom.btnChooseOther.addEventListener('click', () => {
@@ -790,6 +811,7 @@
     dom.modalResult.hidden = true;
     modalSelectedStageId = sim.stageId;
     modalSelectedClockMode = sim.clockMode;
+    if (dom.chkHardMode) dom.chkHardMode.checked = sim.hardMode;
     buildStageSelector();
     dom.modalShift.hidden = false;
   });

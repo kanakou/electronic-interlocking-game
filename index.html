@@ -21,6 +21,7 @@
       <div class="clock-cluster">
         <div class="shift-badge" id="shift-badge">昼勤務</div>
         <div class="clock-mode-pill" id="clock-mode-pill">ゲーム時間</div>
+        <div class="hard-mode-pill" id="hard-mode-pill" hidden title="一時停止中は進路操作不可">🔒 ハード</div>
         <div class="digital-clock" id="sim-clock">12:00:00</div>
       </div>
 
@@ -214,6 +215,14 @@
           <span class="cm-desc">1時間分のダイヤを約3〜4分で進行（HH:MM）</span>
         </button>
       </div>
+
+      <label class="hard-mode-toggle" for="chk-hard-mode">
+        <input type="checkbox" id="chk-hard-mode" />
+        <div class="hm-text">
+          <span class="hm-title">🔒 一時停止中は操作不可（ハードモード）</span>
+          <span class="hm-desc">ONにすると、一時停止中の進路構成・取消・転てつ器転換を禁止します（勤務開始後は変更不可）</span>
+        </div>
+      </label>
 
       <div class="stage-section-label">③ 勤務ダイヤ選択（クリックで開始）</div>
       <div class="shift-grid">

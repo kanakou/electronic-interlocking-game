@@ -157,6 +157,20 @@ html, body {
   color: #fde68a;
 }
 
+.hard-mode-pill {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: #3b1212;
+  border: 1px solid #ef4444;
+  color: #fecaca;
+}
+
+.hard-mode-pill[hidden] {
+  display: none;
+}
+
 .digital-clock {
   font-family: var(--font-mono);
   font-size: 22px;
@@ -1224,6 +1238,50 @@ html, body {
 }
 
 .cm-desc {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.hard-mode-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #1a2429;
+  border: 1.5px solid #445862;
+  border-radius: 6px;
+  padding: 8px 12px;
+  margin-bottom: 12px;
+  cursor: pointer;
+  user-select: none;
+  transition: border-color 0.14s, background 0.14s;
+}
+
+.hard-mode-toggle:hover {
+  border-color: #f87171;
+  background: #222b31;
+}
+
+.hard-mode-toggle input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: #ef4444;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.hm-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.hm-title {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+.hm-desc {
   font-size: 11px;
   color: var(--text-muted);
 }
