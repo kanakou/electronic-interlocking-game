@@ -350,6 +350,112 @@ window.TIMETABLE = (function () {
     };
   }
 
+  // ===== Stage 6 Builder (Relaxed 3-Station Scenic Single-Track CTC with Depot Shunting) =====
+  // clockScale = 10 (1 real sec = 10 timetable sec -> super cozy pace!)
+  // options: startFromDepot ('ST1' | 'KT3'), endInDepot ('ST1' | 'KT3'), freightWaitAtShirakaba, isPassAll
+  function makeStage6Train(startSec, cfg) {
+    const spd = (cfg.type === '特急' ? 1.2 : cfg.type === '貨物' ? 0.78 : 0.85);
+    const isDown = cfg.dir === 'R';
+    const spawnTime = startSec + min(cfg.spawnMin);
+    const isPassAll = !!cfg.isPassAll;
+    const legs = [];
+
+    // Helper for station legs in order of travel
+    const stNames = isDown ? ['桜町', '白樺', '楓川'] : ['楓川', '白樺', '桜町'];
+    let tCursor = spawnTime;
+
+    // Optional depot pull-out leg (桜町車庫 ST1 -> 桜2番 S2T, or 楓川留置 KT3 -> 楓2番 K2T)
+    if (cfg.startFromDepot) {
+      const depot = cfg.startFromDepot;
+      const pulloutTime = spawnTime;
+      const directTrack = depot === 'ST1' ? 'S2T' : 'K2T';
+      const throat = depot === 'ST1' ? '11T' : '32T';
+      legs.push({
+        station: depot === 'ST1' ? 'sakura' : 'kaede',
+        stationName: depot === 'ST1' ? '桜町' : '楓川',
+        dir: isDown ? 'R' : 'L',
+        startParked: true,
+        startTrack: depot,
+        approachTrack: depot,
+        homeSignal: null,
+        enterThroat: throat,
+        exitThroat: throat,
+        nextBlock: directTrack,
+        expectedNextBlock: directTrack,
+        arrTime: startSec,
+        depTime: pulloutTime,
+        dwell: min(cfg.spawnMin),
+        minDwell: Math.max(30, min(cfg.spawnMin) - 30),
+        isPass: false,
+        trackRule: 'platform'
+      });
+      tCursor = pulloutTime + 120;
+    }
+
+    // Build 3 station legs (桜町 / 白樺 / 楓川)
+    const downSpecs = [
+      { st: 'sakura', name: '桜町', app: 'AT1', home: '1R', inT: '11T', outT: '12T', next: 'BT1', dwellMin: cfg.d0 ?? 2 },
+      { st: 'shira', name: '白樺', app: 'BT1', home: '21R', inT: '21T', outT: '22T', next: 'BT2', dwellMin: cfg.d1 ?? 2.5 },
+      { st: 'kaede', name: '楓川', app: 'BT2', home: '31R', inT: '31T', outT: '32T', next: cfg.endInDepot === 'KT3' ? 'KT3' : 'AT2', dwellMin: cfg.d2 ?? 2 }
+    ];
+    const upSpecs = [
+      { st: 'kaede', name: '楓川', app: 'AT2', home: '32L', inT: '32T', outT: '31T', next: 'BT2', dwellMin: cfg.d0 ?? 2 },
+      { st: 'shira', name: '白樺', app: 'BT2', home: '22L', inT: '22T', outT: '21T', next: 'BT1', dwellMin: cfg.d1 ?? 2.5 },
+      { st: 'sakura', name: '桜町', app: 'BT1', home: '2L', inT: '12T', outT: '11T', next: cfg.endInDepot === 'ST1' ? 'ST1' : 'AT1', dwellMin: cfg.d2 ?? 2 }
+    ];
+    const specs = isDown ? downSpecs : upSpecs;
+
+    specs.forEach((sp, idx) => {
+      const isDirectFromDepot = (idx === 0 && !!cfg.startFromDepot);
+      const arr = isDirectFromDepot ? tCursor : tCursor + Math.round((idx === 0 ? 180 : 320) / spd);
+      const isPass = isPassAll;
+      const dwell = isPass ? 0 : min(sp.dwellMin);
+      const dep = isPass ? arr + Math.round(45 / spd) : arr + dwell;
+      tCursor = dep;
+
+      legs.push({
+        station: sp.st,
+        stationName: sp.name,
+        dir: isDown ? 'R' : 'L',
+        enterDirectTrack: isDirectFromDepot,
+        directTrack: isDirectFromDepot ? (cfg.startFromDepot === 'ST1' ? 'S2T' : 'K2T') : null,
+        approachTrack: sp.app,
+        homeSignal: sp.home,
+        enterThroat: sp.inT,
+        exitThroat: sp.outT,
+        nextBlock: sp.next,
+        expectedNextBlock: sp.next,
+        arrTime: arr,
+        depTime: dep,
+        dwell,
+        minDwell: isPass ? 0 : Math.min(dwell, 45),
+        isPass,
+        trackRule: (sp.st === 'shira' && cfg.type === '貨物') ? 'freight' : 'platform'
+      });
+    });
+
+    const firstDep = legs[cfg.startFromDepot ? 1 : 0].depTime;
+    const lastDep = legs[legs.length - 1].depTime;
+    const hintParts = [];
+    if (cfg.startFromDepot) hintParts.push(cfg.startFromDepot === 'ST1' ? '桜車庫出' : '楓留置出');
+    if (cfg.type === '貨物') hintParts.push('白樺:貨物待避');
+    if (isPassAll) hintParts.push('3駅通過');
+    if (cfg.endInDepot) hintParts.push(cfg.endInDepot === 'ST1' ? '桜2→車庫入' : '楓2→留置入');
+
+    return {
+      id: cfg.id,
+      type: cfg.type,
+      typeClass: cfg.typeClass,
+      dir: isDown ? 'R' : 'L',
+      spawnTime: cfg.startFromDepot ? startSec : spawnTime,
+      speedMult: spd,
+      trackHint: cfg.trackHint || (hintParts.length ? hintParts.join(' / ') : '各駅 1・2番'),
+      col4Text: cfg.startFromDepot ? `出庫 ${formatHHMM(spawnTime)}` : (isPassAll ? `通過 ${formatHHMM(firstDep)}` : formatHHMM(firstDep)),
+      col5Text: cfg.endInDepot ? `入庫 ${formatHHMM(lastDep)}` : formatHHMM(lastDep),
+      legs
+    };
+  }
+
   // ===== Per-Stage 1-Hour Realistic Timetables =====
   const STAGE_SHIFTS = {
     stage1: {
@@ -771,6 +877,65 @@ window.TIMETABLE = (function () {
             makeStage5Train(s, { id: '3052M', type: '特急', typeClass: 'express', mode: 'main_up', spawnSec: 98, isPass: true })
           ];
           return trains;
+        }
+      }
+    },
+
+    // Stage 6: Relaxed 3-Station Rural Single-Track Line with Cozy Depot Shunting (全4〜5本)
+    stage6: {
+      noon: {
+        id: 'noon', name: '昼勤務(ゆったり)', startSec: 12 * 3600,
+        build() {
+          const s = this.startSec;
+          return [
+            // 桜町車庫(ST1)からゆったり出庫 → 桜2番 → 白樺 → 楓川 → 青葉へ
+            makeStage6Train(s, { id: '回101D', type: '普通', typeClass: 'local', dir: 'R', spawnMin: 1, startFromDepot: 'ST1', d0: 2, d1: 3, d2: 2 }),
+            // 青葉から上り普通 → 白樺で回101Dと交換 → 桜2番 → 桜町車庫(ST1)へ入庫！
+            makeStage6Train(s, { id: '202D', type: '普通', typeClass: 'local', dir: 'L', spawnMin: 5, endInDepot: 'ST1', d0: 2, d1: 3.5, d2: 2 }),
+            // のんびり貨物列車 → 白樺貨物側線で10分待避 → 楓2番 → 楓川留置線(KT3)へ入庫！
+            makeStage6Train(s, { id: '3051レ', type: '貨物', typeClass: 'freight', dir: 'R', spawnMin: 16, endInDepot: 'KT3', d0: 2, d1: 11, d2: 2 }),
+            // 観光特急：全3駅を1番線一線スルー通過！
+            makeStage6Train(s, { id: '1003D', type: '特急', typeClass: 'express', dir: 'R', spawnMin: 28, isPassAll: true })
+          ];
+        }
+      },
+      morning: {
+        id: 'morning', name: '朝勤務(ゆったり)', startSec: 7 * 3600 + 30 * 60,
+        build() {
+          const s = this.startSec;
+          return [
+            makeStage6Train(s, { id: '回111D', type: '普通', typeClass: 'local', dir: 'R', spawnMin: 1, startFromDepot: 'ST1', d0: 2, d1: 3, d2: 2 }),
+            makeStage6Train(s, { id: '回112D', type: '普通', typeClass: 'local', dir: 'L', spawnMin: 3, startFromDepot: 'KT3', d0: 2, d1: 4, d2: 2 }),
+            makeStage6Train(s, { id: '1001D', type: '特急', typeClass: 'express', dir: 'R', spawnMin: 18, isPassAll: true }),
+            makeStage6Train(s, { id: '214D', type: '快速', typeClass: 'rapid', dir: 'L', spawnMin: 24, endInDepot: 'ST1', d0: 2, d1: 3, d2: 2 }),
+            makeStage6Train(s, { id: '3053レ', type: '貨物', typeClass: 'freight', dir: 'R', spawnMin: 34, endInDepot: 'KT3', d0: 2, d1: 8, d2: 2 })
+          ];
+        }
+      },
+      evening: {
+        id: 'evening', name: '夕方勤務(ゆったり)', startSec: 17 * 3600 + 30 * 60,
+        build() {
+          const s = this.startSec;
+          return [
+            makeStage6Train(s, { id: '501D', type: '普通', typeClass: 'local', dir: 'R', spawnMin: 1, endInDepot: 'KT3', d0: 2, d1: 3.5, d2: 2 }),
+            makeStage6Train(s, { id: '502D', type: '普通', typeClass: 'local', dir: 'L', spawnMin: 4, endInDepot: 'ST1', d0: 2, d1: 3, d2: 2 }),
+            makeStage6Train(s, { id: '3055レ', type: '貨物', typeClass: 'freight', dir: 'R', spawnMin: 18, d0: 2, d1: 10, d2: 2 }),
+            makeStage6Train(s, { id: '1006D', type: '特急', typeClass: 'express', dir: 'L', spawnMin: 26, isPassAll: true }),
+            makeStage6Train(s, { id: '505D', type: '普通', typeClass: 'local', dir: 'R', spawnMin: 38, endInDepot: 'KT3', d0: 2, d1: 2.5, d2: 2 })
+          ];
+        }
+      },
+      random: {
+        id: 'random', name: 'ランダム(ゆったり)', startSec: 10 * 3600,
+        build() {
+          const s = (9 + Math.floor(Math.random() * 8)) * 3600;
+          this.startSec = s;
+          return [
+            makeStage6Train(s, { id: '回701D', type: '普通', typeClass: 'local', dir: 'R', spawnMin: 1, startFromDepot: 'ST1', d0: 2, d1: 3, d2: 2 }),
+            makeStage6Train(s, { id: '702D', type: '普通', typeClass: 'local', dir: 'L', spawnMin: 5, endInDepot: 'ST1', d0: 2, d1: 3.5, d2: 2 }),
+            makeStage6Train(s, { id: '6051レ', type: '貨物', typeClass: 'freight', dir: 'R', spawnMin: 17, endInDepot: 'KT3', d0: 2, d1: 10, d2: 2 }),
+            makeStage6Train(s, { id: '1009D', type: '特急', typeClass: 'express', dir: 'R', spawnMin: 29, isPassAll: true })
+          ];
         }
       }
     }

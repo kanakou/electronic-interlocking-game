@@ -196,7 +196,8 @@ window.Simulation = (function () {
 
       if (tr.state === 'approaching') {
         const prev = tr.progress;
-        const duration = leg.approachTrack === 'BT1' ? 12.5 : (leg.approachTrack === 'HD1' ? 5.5 : 10.5);
+        const isInterStation = leg.approachTrack === 'BT1' || leg.approachTrack === 'BT2';
+        const duration = isInterStation ? 13.5 : (leg.approachTrack === 'HD1' ? 5.5 : 10.5);
         tr.progress += (dt / duration) * tr.speedMult;
 
         // Release previous station/shunt departure route once train clears its exit throat
@@ -364,13 +365,26 @@ window.Simulation = (function () {
             tr.legIndex += 1;
             const nextLeg = tr.legs[tr.legIndex];
             if (nextLeg.dir) tr.dir = nextLeg.dir;
-            tr.state = 'approaching';
-            tr.currentTrack = nextLeg.approachTrack;
-            tr.viaTrack = null;
-            tr.assignedTrack = null;
-            tr.activeExitThroat = null;
-            tr.activeNextBlock = null;
-            tr.progress = 0.02;
+            if (nextLeg.enterDirectTrack) {
+              // Direct depot-to-platform pull-out (e.g. ST1 -> S2T or KT3 -> K2T)
+              tr.state = 'entering_track';
+              tr.assignedTrack = nextLeg.directTrack;
+              tr.currentTrack = nextLeg.directTrack;
+              tr.viaTrack = nextLeg.directTrack;
+              tr.homeRouteId = tr.departRouteId;
+              tr.departRouteId = null;
+              tr.activeExitThroat = null;
+              tr.activeNextBlock = null;
+              tr.progress = 0.02;
+            } else {
+              tr.state = 'approaching';
+              tr.currentTrack = nextLeg.approachTrack;
+              tr.viaTrack = null;
+              tr.assignedTrack = null;
+              tr.activeExitThroat = null;
+              tr.activeNextBlock = null;
+              tr.progress = 0.02;
+            }
           } else {
             tr.state = 'exiting_block';
             tr.currentTrack = tr.activeNextBlock || leg.nextBlock;
@@ -385,6 +399,7 @@ window.Simulation = (function () {
       if (tr.state === 'exiting_block') {
         tr.progress += (dt / 8.0) * tr.speedMult;
         if (tr.progress >= 1) {
+          const exitedTrack = STATION.TRACKS[tr.currentTrack];
           if (tr.departRouteId) {
             const released = this.interlocking.releaseRoute(tr.departRouteId);
             if (released) {
@@ -392,6 +407,9 @@ window.Simulation = (function () {
               this.emitLog('info', `【自動解錠】${tr.id}の進出完了により、進路「${released.name}」が自動解錠されました。`);
             }
             tr.departRouteId = null;
+          }
+          if (exitedTrack && exitedTrack.isDepot) {
+            this.emitLog('ok', `【入庫完了】${tr.id}が${exitedTrack.shortName}へ入庫しました。`);
           }
           tr.state = 'completed';
           tr.currentTrack = null;
@@ -482,10 +500,13 @@ window.Simulation = (function () {
       } else {
         const gained = delay <= onTimeLimit ? 50 : 20;
         this.stats.score += gained;
+        const destObj = STATION.TRACKS[activeDep.route.destTrack];
         if (activeDep.route.destTrack === 'HD1') {
           this.emitLog('ok', `【入換発車】${tr.id}が引上線（HD1）へ入換開始（+${gained}点）。`);
+        } else if (destObj && destObj.isPlatform) {
+          this.emitLog('ok', `【出庫入換】${tr.id}が${destObj.shortName}へ出庫開始（+${gained}点）。`);
         } else {
-          this.emitLog('ok', `【駅間発車】${tr.id}が${leg.stationName}を出発し駅間単線（BT1）へ進入（+${gained}点）。`);
+          this.emitLog('ok', `【駅間発車】${tr.id}が${leg.stationName}を出発し${destObj ? destObj.shortName : '駅間単線'}へ進入（+${gained}点）。`);
         }
       }
 
