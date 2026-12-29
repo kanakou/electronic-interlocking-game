@@ -410,9 +410,9 @@ window.STAGES = (function () {
       ],
       extraLabels: [],
       platforms: [
-        { x: 460, y: 146, w: 400, h: 38, labelW: 140, title: '1・2番ホーム（下り）', isFreight: false },
-        { x: 460, y: 292, w: 400, h: 38, labelW: 140, title: '3・4番ホーム（上り）', isFreight: false },
-        { x: 460, y: 428, w: 400, h: 32, labelW: 150, title: '貨物側線（上り待避）', isFreight: true }
+        { x: 472, y: 146, w: 388, h: 38, labelW: 140, title: '1・2番ホーム（下り）', isFreight: false },
+        { x: 472, y: 292, w: 388, h: 38, labelW: 140, title: '3・4番ホーム（上り）', isFreight: false },
+        { x: 472, y: 428, w: 388, h: 32, labelW: 150, title: '貨物側線（上り待避）', isFreight: true }
       ],
       joints: [
         [240, 114], [420, 114], [420, 212], [900, 114], [900, 212], [1080, 114],
@@ -491,7 +491,7 @@ window.STAGES = (function () {
       '11': { id: '11', name: '11号転てつ器', track: '11T', x: 290, y: 114, normalEnd: { x: 316, y: 114 }, reverseEnd: { x: 308, y: 138 }, labelPos: { x: 282, y: 136 } },
       '12': { id: '12', name: '12号転てつ器', track: '12T', x: 1030, y: 114, normalEnd: { x: 1004, y: 114 }, reverseEnd: { x: 1012, y: 138 }, labelPos: { x: 1038, y: 136 } },
       '13': { id: '13', name: '13号転てつ器', track: '13T', x: 290, y: 356, normalEnd: { x: 316, y: 356 }, reverseEnd: { x: 308, y: 332 }, labelPos: { x: 282, y: 378 } },
-      '17': { id: '17', name: '17号折返転てつ器', track: '13T', x: 355, y: 268, normalEnd: { x: 381, y: 268 }, reverseEnd: { x: 370, y: 244 }, labelPos: { x: 342, y: 288 } },
+      '17': { id: '17', name: '17号折返転てつ器', track: '13T', x: 355, y: 268, normalEnd: { x: 381, y: 268 }, reverseEnd: { x: 370, y: 244 }, labelPos: { x: 384, y: 286 } },
       '15': { id: '15', name: '15号転てつ器', track: '13T', x: 325, y: 356, normalEnd: { x: 351, y: 356 }, reverseEnd: { x: 344, y: 376 }, labelPos: { x: 326, y: 392 } },
       '14': { id: '14', name: '14号転てつ器', track: '14T', x: 1030, y: 356, normalEnd: { x: 1004, y: 356 }, reverseEnd: { x: 1012, y: 332 }, labelPos: { x: 1038, y: 378 } },
       '16': { id: '16', name: '16号転てつ器', track: '14T', x: 995, y: 356, normalEnd: { x: 969, y: 356 }, reverseEnd: { x: 976, y: 376 }, labelPos: { x: 994, y: 392 } }
@@ -500,11 +500,11 @@ window.STAGES = (function () {
       '1R': { id: '1R', name: '1R 下り場内', shortRole: '下り場内', kind: 'home', dir: 'R', track: 'AT1D', x: 232, y: 95, btnPos: { x: 204, y: 60 }, btnLabel: '1R▶' },
       '3R': { id: '3R', name: '3R 1番下り出発', shortRole: '1番下発', kind: 'departure', dir: 'R', track: '1T', x: 874, y: 96, btnPos: { x: 896, y: 62 }, btnLabel: '3R▶' },
       '5R': { id: '5R', name: '5R 2番下り出発', shortRole: '2番下発', kind: 'departure', dir: 'R', track: '2T', x: 874, y: 194, btnPos: { x: 896, y: 162 }, btnLabel: '5R▶' },
-      '7L': { id: '7L', name: '7L 2番上り折返発', shortRole: '2番折返', kind: 'departure', dir: 'L', track: '2T', x: 446, y: 194, btnPos: { x: 416, y: 162 }, btnLabel: '◀7L' },
+      '7L': { id: '7L', name: '7L 2番上り折返発', shortRole: '2番折返', kind: 'departure', dir: 'L', track: '2T', x: 446, y: 194, btnPos: { x: 422, y: 156 }, btnLabel: '◀7L' },
       '2L': { id: '2L', name: '2L 上り場内', shortRole: '上り場内', kind: 'home', dir: 'L', track: 'AT2U', x: 1088, y: 336, btnPos: { x: 1116, y: 294 }, btnLabel: '◀2L' },
-      '6L': { id: '6L', name: '6L 3番上り出発', shortRole: '3番上発', kind: 'departure', dir: 'L', track: '3T', x: 446, y: 250, btnPos: { x: 416, y: 222 }, btnLabel: '◀6L' },
-      '4L': { id: '4L', name: '4L 4番上り出発', shortRole: '4番上発', kind: 'departure', dir: 'L', track: '4T', x: 446, y: 338, btnPos: { x: 416, y: 308 }, btnLabel: '◀4L' },
-      '8L': { id: '8L', name: '8L 側線上り出発', shortRole: '側線上発', kind: 'departure', dir: 'L', track: '5T', x: 446, y: 394, btnPos: { x: 416, y: 442 }, btnLabel: '◀8L' }
+      '6L': { id: '6L', name: '6L 3番上り出発', shortRole: '3番上発', kind: 'departure', dir: 'L', track: '3T', x: 446, y: 250, btnPos: { x: 422, y: 298 }, btnLabel: '◀6L' },
+      '4L': { id: '4L', name: '4L 4番上り出発', shortRole: '4番上発', kind: 'departure', dir: 'L', track: '4T', x: 446, y: 338, btnPos: { x: 422, y: 382 }, btnLabel: '◀4L' },
+      '8L': { id: '8L', name: '8L 側線上り出発', shortRole: '側線上発', kind: 'departure', dir: 'L', track: '5T', x: 446, y: 394, btnPos: { x: 422, y: 444 }, btnLabel: '◀8L' }
     },
     EXIT_BUTTONS: {
       'EXIT-1T': { id: 'EXIT-1T', label: '1番着', targetTrack: '1T', x: 690, y: 165 },

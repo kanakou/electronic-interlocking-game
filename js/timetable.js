@@ -672,18 +672,19 @@ window.TIMETABLE = (function () {
         build() {
           const s = this.startSec;
           return [
-            // 折り返し運用: 下り普通 711M が2番線到着 → 同一編成で折り返し上り普通 718M として西方面へ出発！
-            // （711Mの到着が遅れると最低折り返し整備時間4分が後ろへズレ、718Mの発車へ波及！）
+            // 折り返し運用: 下り普通 711M が2番線到着(12:06) → 上り特急 3002M(12:11通過)を先に通した後、
+            // 同一編成で折り返し上り普通 718M(12:15発)として西方面へ出発！
+            // 712M(3番線待避)は718M進出後の12:20発で、全列車が無理なく定時運行可能。
             makeStage3Train(s, {
-              id: '711M', type: '普通', typeClass: 'local', dir: 'R', spawnMin: 1, dwellMin: 5,
-              turnback: { nextId: '718M', nextDir: 'L', minTurnbackMin: 4, requiredTrack: '2T' }
+              id: '711M', type: '普通', typeClass: 'local', dir: 'R', spawnMin: 1, dwellMin: 9,
+              turnback: { nextId: '718M', nextDir: 'L', minTurnbackMin: 4.5, requiredTrack: '2T' }
             }),
-            makeStage3Train(s, { id: '712M', type: '普通', typeClass: 'local', dir: 'L', spawnMin: 2, dwellMin: 8, preferWait: true }),
-            makeStage3Train(s, { id: '3001M', type: '特急', typeClass: 'express', dir: 'R', spawnMin: 7, isPass: true }),
-            makeStage3Train(s, { id: '3002M', type: '特急', typeClass: 'express', dir: 'L', spawnMin: 8.5, isPass: true }),
-            makeStage3Train(s, { id: '5082レ', type: '貨物', typeClass: 'freight', dir: 'L', spawnMin: 17, dwellMin: 10 }),
+            makeStage3Train(s, { id: '712M', type: '普通', typeClass: 'local', dir: 'L', spawnMin: 3, dwellMin: 12, preferWait: true }),
+            makeStage3Train(s, { id: '3001M', type: '特急', typeClass: 'express', dir: 'R', spawnMin: 6.5, isPass: true }),
+            makeStage3Train(s, { id: '3002M', type: '特急', typeClass: 'express', dir: 'L', spawnMin: 7.5, isPass: true }),
+            makeStage3Train(s, { id: '5082レ', type: '貨物', typeClass: 'freight', dir: 'L', spawnMin: 18, dwellMin: 10 }),
             makeStage3Train(s, { id: '713M', type: '快速', typeClass: 'rapid', dir: 'R', spawnMin: 19, dwellMin: 2.5 }),
-            makeStage3Train(s, { id: '714M', type: '快速', typeClass: 'rapid', dir: 'L', spawnMin: 23.5, dwellMin: 2.5 })
+            makeStage3Train(s, { id: '714M', type: '快速', typeClass: 'rapid', dir: 'L', spawnMin: 25, dwellMin: 2.5 })
           ];
         }
       },

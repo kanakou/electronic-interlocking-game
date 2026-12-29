@@ -250,8 +250,8 @@ console.log('\n=== 3. 折り返し運用・到着遅延波及テスト (Stage 3 
   if (!tbTrain || !tbTrain.legs[0].turnback || tbTrain.legs[0].turnback.nextId !== '718M') {
     failures.push('[turnback] Stage 3 昼勤務に 711M → 718M の折り返し定義が見つかりません');
   } else {
-    // Deliberately hold 711M at red 1R for 16 real seconds (~4 game minutes) so arrival is delayed!
-    for (let i = 0; i < 120; i++) sim.step(0.25); // 30s play -> 711M arrives at red 1R & waits
+    // Deliberately hold 711M at red 1R long enough (~38s play = ~9.5 game min) so arrival delay exceeds slack and propagates!
+    for (let i = 0; i < 160; i++) sim.step(0.25);
     if (tbTrain.state !== 'held_home') {
       failures.push(`[turnback] 711M が場内停止状態になりませんでした: ${tbTrain.state}`);
     }
