@@ -478,8 +478,8 @@ window.Simulation = (function () {
         const prev = tr.progress;
         const exitedTrack = STATION.TRACKS[tr.currentTrack];
         const isDepot = !!(exitedTrack && exitedTrack.isDepot);
-        // Realistic block transit time: ~15s on mainline/single-track block, ~6s into depot
-        const exitDuration = isDepot ? 6.0 : 15.0;
+        // Realistic block transit time: ~12s on mainline/single-track block (balances realism & all 30 shift headways), ~6s into depot
+        const exitDuration = isDepot ? 6.0 : 12.0;
         tr.progress += (dt / exitDuration) * tr.speedMult;
 
         // Release station departure route once train tail clears the exit throat (~22%)
