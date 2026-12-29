@@ -53,8 +53,8 @@ html, body {
   width: 100%;
   max-width: 100%;
   margin: 0 auto;
-  padding: 8px 10px 10px;
-  gap: 8px;
+  padding: 4px 6px 6px;
+  gap: 5px;
   overflow: hidden;
 }
 
@@ -80,30 +80,35 @@ html, body {
   max-height: none;
 }
 
-/* ===== Top Console Header Bar (制御卓上部計器帯) ===== */
+/* ===== Top Console Header Bar (制御卓上部計器帯 — スリム化) ===== */
 .top-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 6px;
   background: linear-gradient(180deg, #323b42 0%, #21282d 55%, #1a2024 100%);
-  border: 2px solid #49565f;
+  border: 1.5px solid #49565f;
   border-top-color: #62727d;
-  border-radius: 6px;
-  padding: 8px 14px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 4px 14px rgba(0, 0, 0, 0.45);
+  border-radius: 5px;
+  padding: 4px 10px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 3px 10px rgba(0, 0, 0, 0.4);
+  flex-shrink: 0;
 }
 
 .station-brand {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 7px;
   background: #14191c;
-  border: 1.5px solid #596973;
+  border: 1px solid #596973;
   border-radius: 4px;
-  padding: 5px 12px;
+  padding: 3px 9px;
   box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.7);
+}
+
+.brand-sub {
+  display: none;
 }
 
 .status-led {
@@ -373,16 +378,17 @@ html, body {
   display: none;
 }
 
-/* Annunciator Strip (警報表示灯・連動状態表示器) */
+/* Annunciator Strip (警報表示灯・連動状態表示器 — スリム化) */
 .panel-header-strip {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 8px 12px;
+  gap: 8px;
+  padding: 4px 9px;
   background: linear-gradient(180deg, #2b3339 0%, #1e2429 100%);
-  border-bottom: 2px solid #48555f;
+  border-bottom: 1.5px solid #48555f;
   flex-wrap: wrap;
+  flex-shrink: 0;
 }
 
 .approach-indicators {
@@ -533,7 +539,7 @@ html, body {
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.04) 0%, rgba(0, 0, 0, 0.14) 100%),
     var(--panel-teal);
-  padding: 6px 8px;
+  padding: 2px 4px;
   user-select: none;
   box-shadow: inset 0 4px 14px rgba(0, 0, 0, 0.48);
 }
@@ -932,8 +938,8 @@ html, body {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 14px;
-  padding: 6px 14px;
+  gap: 10px;
+  padding: 3px 10px;
   background: #1c2227;
   border-top: 2px solid #44515a;
   font-size: 11px;
@@ -997,22 +1003,21 @@ html, body {
   color: #82969f;
 }
 
-/* ===== Bottom Dock ===== */
+/* ===== Upper Info Dock (運転ダイヤ＋連動ログ — コンパクト＆最小化で連動盤最大化) ===== */
 .bottom-dock {
   display: grid;
-  grid-template-columns: 1.55fr 1fr;
-  gap: 8px;
-  flex: 0.72 1 0;
-  min-height: 145px;
-  max-height: 270px;
+  grid-template-columns: 1.75fr 1fr;
+  gap: 6px;
+  flex: 0 0 auto;
+  height: 150px;
+  min-height: 0;
   overflow: hidden;
-  transition: max-height 0.16s ease;
+  transition: height 0.16s ease, max-height 0.16s ease;
 }
 
 .bottom-dock.dock-max-tt {
   grid-template-columns: 1fr;
-  flex: 1.45 1 0;
-  max-height: 58dvh;
+  height: 48dvh;
 }
 
 .bottom-dock.dock-max-tt .log-card {
@@ -1021,22 +1026,30 @@ html, body {
 
 .bottom-dock.dock-max-log {
   grid-template-columns: 1fr;
-  flex: 1.45 1 0;
-  max-height: 58dvh;
+  height: 48dvh;
 }
 
 .bottom-dock.dock-max-log .timetable-card {
   display: none;
 }
 
+/* Minimizing timetable immediately shrinks the upper dock so the wiring board grows much larger! */
+.bottom-dock.dock-tt-min {
+  height: 92px;
+}
+
 .bottom-dock.dock-both-min {
-  flex: 0 0 auto;
-  min-height: 0;
-  max-height: 138px;
+  height: 86px;
+  align-items: start;
 }
 
 .bottom-dock.dock-log-only-min {
-  grid-template-columns: 1fr 250px;
+  grid-template-columns: 1fr 220px;
+  align-items: start;
+}
+
+.dock-meta {
+  display: none;
 }
 
 .dock-card {
@@ -1056,7 +1069,7 @@ html, body {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 6px 10px;
+  padding: 5px 10px;
   background: linear-gradient(180deg, #283339 0%, #1e272c 100%);
   border-bottom: 1.5px solid var(--border-subtle);
   flex-shrink: 0;
@@ -1117,18 +1130,23 @@ html, body {
   font-weight: 700;
 }
 
-.timetable-card.is-min .dock-meta {
+.timetable-card.is-min .dock-meta,
+.timetable-card.is-min .transit-strip {
   display: none;
 }
 
 .timetable-card.is-min .timetable-table td,
 .timetable-card.is-min .timetable-table th {
-  padding: 3px 6px;
+  padding: 2px 6px;
+  font-size: 11.5px;
+}
+
+.log-card.is-min {
+  height: auto;
 }
 
 .log-card.is-min .log-list {
-  max-height: 44px;
-  overflow: hidden;
+  display: none;
 }
 
 /* Timetable */
@@ -1136,12 +1154,12 @@ html, body {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
-  padding: 5px 10px;
+  gap: 6px;
+  padding: 2px 8px;
   background: #141c20;
   border-bottom: 1px solid var(--border-subtle);
-  font-size: 11px;
-  min-height: 28px;
+  font-size: 10.5px;
+  min-height: 22px;
 }
 
 .transit-chip {

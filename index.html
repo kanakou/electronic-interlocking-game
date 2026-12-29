@@ -112,7 +112,7 @@
 
       <div class="controls-cluster">
         <div class="btn-group" role="group" aria-label="シミュレーション速度">
-          <button class="ctrl-btn" id="btn-pause" title="一時停止 / 再開 (Space)">⏸ 一時停止</button>
+          <button class="ctrl-btn" id="btn-pause" title="一時停止 / 再開 (Space)">⏸ 停止</button>
           <button class="ctrl-btn speed-btn" data-speed="0.5" title="0.5倍速 (キー: 1)">0.5x</button>
           <button class="ctrl-btn speed-btn active" data-speed="1" title="1倍速 (キー: 2)">1x</button>
           <button class="ctrl-btn speed-btn" data-speed="1.5" title="1.5倍速 (キー: 3)">1.5x</button>
@@ -121,13 +121,13 @@
         </div>
 
         <div class="btn-group" role="group" aria-label="時計モード">
-          <button class="ctrl-btn clock-btn" data-top-clock="real" title="実時間（等倍 1:1・秒単位ダイヤ）">⏱ 等倍</button>
-          <button class="ctrl-btn clock-btn" data-top-clock="game" title="ゲーム時間（1時間圧縮・分単位ダイヤ）">⏩ ゲーム</button>
+          <button class="ctrl-btn clock-btn" data-top-clock="real" title="実時間（等倍 1:1・秒単位ダイヤ）">⏱等倍</button>
+          <button class="ctrl-btn clock-btn" data-top-clock="game" title="ゲーム時間（1時間圧縮・分単位ダイヤ）">⏩圧縮</button>
         </div>
 
         <div class="score-cluster">
           <div class="score-item">
-            <span class="score-label">得点</span>
+            <span class="score-label">点</span>
             <span class="score-value" id="hud-score">1000</span>
           </div>
           <div class="score-item">
@@ -138,16 +138,61 @@
         </div>
 
         <div class="btn-group">
-          <button class="ctrl-btn" id="btn-title" title="タイトル画面（スタートページ）に戻る">🏠 タイトル</button>
-          <button class="ctrl-btn" id="btn-sound" title="効果音 ON/OFF">🔊 音</button>
-          <button class="ctrl-btn" id="btn-restart" title="現在のステージ・勤務を最初からやり直す">🔄 やり直し</button>
-          <button class="ctrl-btn" id="btn-shift-menu" title="ステージ・勤務ダイヤ選択">📋 ステージ・勤務</button>
-          <button class="ctrl-btn" id="btn-help" title="取扱マニュアル">❓ 遊び方</button>
+          <button class="ctrl-btn" id="btn-title" title="タイトル画面に戻る">🏠</button>
+          <button class="ctrl-btn" id="btn-sound" title="効果音 ON/OFF">🔊</button>
+          <button class="ctrl-btn" id="btn-restart" title="やり直し">🔄</button>
+          <button class="ctrl-btn" id="btn-shift-menu" title="ステージ・勤務選択">📋勤務</button>
+          <button class="ctrl-btn" id="btn-help" title="遊び方">❓</button>
         </div>
       </div>
     </header>
 
-    <!-- Main Electronic Interlocking Panel (電子連動表示盤) -->
+    <!-- Upper Split: Timetable + Interlocking Log (上段：運転ダイヤ・連動ログ) -->
+    <section class="bottom-dock" id="bottom-dock">
+      <div class="dock-card timetable-card" id="timetable-card">
+        <div class="dock-header">
+          <div class="dock-header-left">
+            <h2 id="timetable-title">運転ダイヤ（白樺駅 発着予定）</h2>
+            <span class="dock-meta" id="timetable-meta">下り: 桜町→白樺→楓川 ／ 上り: 楓川→白樺→桜町</span>
+          </div>
+          <div class="dock-header-actions">
+            <button type="button" class="mini-btn" id="btn-tt-min" title="最小化（在線中と次列車のみ表示・連動盤を拡大）">＿ 最小化</button>
+            <button type="button" class="mini-btn" id="btn-tt-max" title="最大化（進出済み含め全列車表示）">⤢ 最大化</button>
+          </div>
+        </div>
+        <div class="transit-strip" id="transit-strip" aria-live="polite"></div>
+        <div class="table-wrap">
+          <table class="timetable-table">
+            <thead>
+              <tr>
+                <th>列番</th>
+                <th>種別</th>
+                <th>方向</th>
+                <th id="th-col4">到着</th>
+                <th id="th-col5">発車</th>
+                <th>指定線</th>
+                <th>状態</th>
+              </tr>
+            </thead>
+            <tbody id="timetable-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="dock-card log-card" id="log-card">
+        <div class="dock-header">
+          <h2>連動記録・警報ログ</h2>
+          <div class="dock-header-actions">
+            <button type="button" class="mini-btn" id="btn-clear-log">クリア</button>
+            <button type="button" class="mini-btn" id="btn-log-min" title="運転ログを最小化（折りたたむ）">＿ 最小化</button>
+            <button type="button" class="mini-btn" id="btn-log-max" title="運転ログを最大化">⤢ 最大化</button>
+          </div>
+        </div>
+        <div class="log-list" id="log-list"></div>
+      </div>
+    </section>
+
+    <!-- Main Electronic Interlocking Panel (下段：電子連動表示盤) -->
     <main class="panel-section">
       <!-- Interlocking Status & Alarm Banner -->
       <div class="panel-header-strip">
@@ -250,51 +295,6 @@
         <div class="legend-hint">Esc: 選択/取消解除 ／ Space: 一時停止 ／ 1〜5・[ ]: 速度変更</div>
       </div>
     </main>
-
-    <!-- Bottom Split: Timetable + Interlocking Log -->
-    <section class="bottom-dock" id="bottom-dock">
-      <div class="dock-card timetable-card" id="timetable-card">
-        <div class="dock-header">
-          <div class="dock-header-left">
-            <h2 id="timetable-title">運転ダイヤ（白樺駅 発着予定）</h2>
-            <span class="dock-meta" id="timetable-meta">下り: 桜町→白樺→楓川 ／ 上り: 楓川→白樺→桜町</span>
-          </div>
-          <div class="dock-header-actions">
-            <button type="button" class="mini-btn" id="btn-tt-min" title="最小化（在線中と次列車のみ表示）">＿ 最小化</button>
-            <button type="button" class="mini-btn" id="btn-tt-max" title="最大化（進出済み含め全列車表示）">⤢ 最大化</button>
-          </div>
-        </div>
-        <div class="transit-strip" id="transit-strip" aria-live="polite"></div>
-        <div class="table-wrap">
-          <table class="timetable-table">
-            <thead>
-              <tr>
-                <th>列番</th>
-                <th>種別</th>
-                <th>方向</th>
-                <th id="th-col4">到着</th>
-                <th id="th-col5">発車</th>
-                <th>指定線</th>
-                <th>状態</th>
-              </tr>
-            </thead>
-            <tbody id="timetable-body"></tbody>
-          </table>
-        </div>
-      </div>
-
-      <div class="dock-card log-card" id="log-card">
-        <div class="dock-header">
-          <h2>連動記録・警報ログ</h2>
-          <div class="dock-header-actions">
-            <button type="button" class="mini-btn" id="btn-clear-log">クリア</button>
-            <button type="button" class="mini-btn" id="btn-log-min" title="運転ログを最小化">＿ 最小化</button>
-            <button type="button" class="mini-btn" id="btn-log-max" title="運転ログを最大化">⤢ 最大化</button>
-          </div>
-        </div>
-        <div class="log-list" id="log-list"></div>
-      </div>
-    </section>
   </div>
 
   <!-- Stage & Shift Selection Modal -->

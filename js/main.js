@@ -12,7 +12,7 @@
     turnoutAnim: {},
     routeClearingUntil: {},
     ttDockMode: 'normal', // 'normal' | 'min' | 'max'
-    logDockMode: 'normal' // 'normal' | 'min' | 'max'
+    logDockMode: 'min' // Start with log collapsed so timetable & wiring board have maximum room
   };
 
   // DOM References
@@ -1132,7 +1132,7 @@
       dom.btnPause.textContent = '▶ 再開';
       dom.btnPause.classList.add('paused');
     } else {
-      dom.btnPause.textContent = '⏸ 一時停止';
+      dom.btnPause.textContent = '⏸ 停止';
       dom.btnPause.classList.remove('paused');
     }
   }
@@ -1215,7 +1215,7 @@
   dom.btnSound.addEventListener('click', () => {
     const next = !SOUND.isEnabled();
     SOUND.setEnabled(next);
-    dom.btnSound.textContent = next ? '🔊 音' : '🔇 消音';
+    dom.btnSound.textContent = next ? '🔊' : '🔇';
     if (next) SOUND.click();
   });
 
@@ -1271,6 +1271,7 @@
 
     dom.bottomDock.classList.toggle('dock-max-tt', tt === 'max');
     dom.bottomDock.classList.toggle('dock-max-log', lg === 'max');
+    dom.bottomDock.classList.toggle('dock-tt-min', tt === 'min' && lg !== 'max');
     dom.bottomDock.classList.toggle('dock-both-min', tt === 'min' && lg === 'min');
     dom.bottomDock.classList.toggle('dock-log-only-min', tt !== 'max' && lg === 'min' && tt !== 'min');
 
@@ -1429,6 +1430,7 @@
   // Boot with Stage 1 rendered in background, showing Start Page first
   buildStageSelector();
   buildStartStageCards();
+  applyDockLayout();
   startShift('noon', 'stage1');
   openStartScreen();
   requestAnimationFrame(loop);
