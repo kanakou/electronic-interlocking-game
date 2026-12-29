@@ -1635,6 +1635,16 @@ html, body {
 .breakdown-table th.num {
   text-align: right;
   font-family: var(--font-mono);
+  white-space: nowrap;
+}
+
+.breakdown-table td.op,
+.breakdown-table th.op {
+  text-align: center;
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  padding: 4px 2px;
+  width: 18px;
 }
 
 .bd-pos { color: #6ee7b7; font-weight: 800; }

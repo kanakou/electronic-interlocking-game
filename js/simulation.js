@@ -72,11 +72,13 @@ window.Simulation = (function () {
     recordScore(key, label, delta) {
       if (!delta) return;
       this.stats.score = Math.max(0, this.stats.score + delta);
-      if (!this.scoreBreakdown[key]) {
-        this.scoreBreakdown[key] = { label, count: 0, total: 0 };
+      // Group by key + unit delta so `単価 × 回数 = 合計点` is always mathematically exact
+      const bucketKey = `${key}_${delta}`;
+      if (!this.scoreBreakdown[bucketKey]) {
+        this.scoreBreakdown[bucketKey] = { label, unit: delta, count: 0, total: 0 };
       }
-      this.scoreBreakdown[key].count += 1;
-      this.scoreBreakdown[key].total += delta;
+      this.scoreBreakdown[bucketKey].count += 1;
+      this.scoreBreakdown[bucketKey].total += delta;
       if (this.callbacks.onScoreDelta) {
         this.callbacks.onScoreDelta({ label, delta });
       }

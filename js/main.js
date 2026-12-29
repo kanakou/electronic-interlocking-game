@@ -874,17 +874,41 @@
     if (dom.resBreakdown) {
       const items = ev.breakdown || [];
       const rowsHtml = [
-        `<tr><td>基本点（勤務開始）</td><td class="num">-</td><td class="num bd-pos">+1000</td></tr>`,
+        `<tr>
+          <td>基本点（勤務開始）</td>
+          <td class="num bd-pos">+1000</td>
+          <td class="op">×</td>
+          <td class="num">1回</td>
+          <td class="op">=</td>
+          <td class="num bd-pos">+1000</td>
+        </tr>`,
         ...items.map((it) => {
-          const sign = it.total >= 0 ? '+' : '';
+          const uSign = it.unit >= 0 ? '+' : '';
+          const tSign = it.total >= 0 ? '+' : '';
           const cls = it.total >= 0 ? 'bd-pos' : 'bd-neg';
-          return `<tr><td>${it.label}</td><td class="num">${it.count}回</td><td class="num ${cls}">${sign}${it.total}</td></tr>`;
+          return `<tr>
+            <td>${it.label}</td>
+            <td class="num ${cls}">${uSign}${it.unit}</td>
+            <td class="op">×</td>
+            <td class="num">${it.count}回</td>
+            <td class="op">=</td>
+            <td class="num ${cls}">${tSign}${it.total}</td>
+          </tr>`;
         })
       ].join('');
       dom.resBreakdown.innerHTML = `
-        <div class="breakdown-title">加点・減点の内訳</div>
+        <div class="breakdown-title">加点・減点の内訳（単価 × 回数 = 合計点）</div>
         <table class="breakdown-table">
-          <thead><tr><th>項目</th><th class="num">回数</th><th class="num">合計点</th></tr></thead>
+          <thead>
+            <tr>
+              <th>項目</th>
+              <th class="num">単価</th>
+              <th class="op"></th>
+              <th class="num">回数</th>
+              <th class="op"></th>
+              <th class="num">合計点</th>
+            </tr>
+          </thead>
           <tbody>${rowsHtml}</tbody>
         </table>
       `;
