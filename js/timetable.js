@@ -518,6 +518,78 @@ window.TIMETABLE = (function () {
     };
   }
 
+  // ===== Stage 7 Builder (Single-Track 5-Station CTC: 3 Crossing + 2 Stick Stations) =====
+  // 桜町(交換) — 森の里(棒線/BT1) — 白樺(交換+貨物) — 渓谷口(棒線/BT2) — 楓川(交換)
+  function makeStage7Train(startSec, cfg) {
+    const spd = (cfg.type === '特急' ? 1.25 : cfg.type === '高速貨物' ? 1.12 : cfg.type === '貨物' ? 0.78 : 0.90);
+    const isDown = cfg.dir === 'R';
+    const spawnTime = startSec + min(cfg.spawnMin);
+    const isPassAll = !!cfg.isPassAll;
+    const stopsAtStick = (!isPassAll && cfg.type === '普通');
+    const stickExtra = stopsAtStick ? 35 : 0; // +3.5 play-sec = 35 timetable-sec per stick station
+    let tCursor = spawnTime;
+
+    const downSpecs = [
+      { st: 'sakura', name: '桜町', app: 'AT1', home: '1R', inT: '11T', outT: '12T', next: 'BT1', dwellMin: cfg.d0 ?? 2 },
+      { st: 'shira', name: '白樺', app: 'BT1', home: '21R', inT: '21T', outT: '22T', next: 'BT2', dwellMin: cfg.d1 ?? 2.5 },
+      { st: 'kaede', name: '楓川', app: 'BT2', home: '31R', inT: '31T', outT: '32T', next: 'AT2', dwellMin: cfg.d2 ?? 2 }
+    ];
+    const upSpecs = [
+      { st: 'kaede', name: '楓川', app: 'AT2', home: '32L', inT: '32T', outT: '31T', next: 'BT2', dwellMin: cfg.d0 ?? 2 },
+      { st: 'shira', name: '白樺', app: 'BT2', home: '22L', inT: '22T', outT: '21T', next: 'BT1', dwellMin: cfg.d1 ?? 2.5 },
+      { st: 'sakura', name: '桜町', app: 'BT1', home: '2L', inT: '12T', outT: '11T', next: 'AT1', dwellMin: cfg.d2 ?? 2 }
+    ];
+    const specs = isDown ? downSpecs : upSpecs;
+
+    const legs = specs.map((sp, idx) => {
+      const transit = idx === 0 ? Math.round(180 / spd) : Math.round(320 / spd) + stickExtra;
+      const arr = tCursor + transit;
+      const isPass = isPassAll;
+      const dwell = isPass ? 0 : min(sp.dwellMin);
+      const dep = isPass ? arr + Math.round(45 / spd) : arr + dwell;
+      tCursor = dep;
+
+      return {
+        station: sp.st,
+        stationName: sp.name,
+        dir: isDown ? 'R' : 'L',
+        approachTrack: sp.app,
+        homeSignal: sp.home,
+        enterThroat: sp.inT,
+        exitThroat: sp.outT,
+        nextBlock: sp.next,
+        expectedNextBlock: sp.next,
+        arrTime: arr,
+        depTime: dep,
+        dwell,
+        minDwell: isPass ? 0 : Math.min(dwell, 45),
+        isPass,
+        trackRule: (sp.st === 'shira' && cfg.type === '貨物') ? 'freight' : 'platform'
+      };
+    });
+
+    const sakuraLeg = legs.find((l) => l.station === 'sakura');
+    const kaedeLeg = legs.find((l) => l.station === 'kaede');
+    const defaultHint = isPassAll
+      ? '5駅全通過（1番線）'
+      : cfg.type === '貨物'
+        ? '白樺:貨物側線待避'
+        : '各駅停車（棒線2駅停車）';
+
+    return {
+      id: cfg.id,
+      type: cfg.type,
+      typeClass: cfg.typeClass,
+      dir: isDown ? 'R' : 'L',
+      spawnTime,
+      speedMult: spd,
+      trackHint: cfg.trackHint || defaultHint,
+      col4Text: sakuraLeg.isPass ? `通過 ${formatHHMM(sakuraLeg.depTime)}` : formatHHMM(sakuraLeg.depTime),
+      col5Text: kaedeLeg.isPass ? `通過 ${formatHHMM(kaedeLeg.depTime)}` : formatHHMM(kaedeLeg.depTime),
+      legs
+    };
+  }
+
   // ===== Per-Stage 1-Hour Realistic Timetables =====
   const STAGE_SHIFTS = {
     stage1: {
@@ -1114,6 +1186,79 @@ window.TIMETABLE = (function () {
           ];
         }
       }
+    },
+
+    // Stage 7: Single-Track 5-Station CTC (3 Crossing + 2 Stick Stations: 普通・特急・貨物)
+    stage7: {
+      noon: {
+        id: 'noon', name: '昼勤務(5駅CTC)', startSec: 12 * 3600,
+        build() {
+          const s = this.startSec;
+          return [
+            // 下り普通221Dと上り普通222Dが白樺で交換（各々、森の里・渓谷口の棒線駅に自動停車！）
+            makeStage7Train(s, { id: '221D', type: '普通', typeClass: 'local', dir: 'R', spawnMin: 1, d0: 2, d1: 3.5, d2: 2 }),
+            makeStage7Train(s, { id: '222D', type: '普通', typeClass: 'local', dir: 'L', spawnMin: 2, d0: 2, d1: 2.5, d2: 2 }),
+            // 貨物3051レが白樺貨物側線で14分待避 → 下り特急1003Dが棒線2駅含む5駅全通過！
+            makeStage7Train(s, { id: '3051レ', type: '貨物', typeClass: 'freight', dir: 'R', spawnMin: 16, d0: 2, d1: 14, d2: 2 }),
+            makeStage7Train(s, { id: '1003D', type: '特急', typeClass: 'express', dir: 'R', spawnMin: 28, isPassAll: true }),
+            // 上り普通224Dが楓川で3051レと交換し全5駅を走る
+            makeStage7Train(s, { id: '224D', type: '普通', typeClass: 'local', dir: 'L', spawnMin: 39, d0: 2, d1: 2.5, d2: 2 })
+          ];
+        }
+      },
+      morning: {
+        id: 'morning', name: '朝勤務(5駅CTC)', startSec: 7 * 3600 + 30 * 60,
+        build() {
+          const s = this.startSec;
+          return [
+            makeStage7Train(s, { id: '121D', type: '普通', typeClass: 'local', dir: 'R', spawnMin: 1, d0: 2, d1: 3.5, d2: 2 }),
+            makeStage7Train(s, { id: '122D', type: '普通', typeClass: 'local', dir: 'L', spawnMin: 2, d0: 2, d1: 2.5, d2: 2 }),
+            makeStage7Train(s, { id: '4082レ', type: '貨物', typeClass: 'freight', dir: 'L', spawnMin: 16, d0: 2, d1: 14, d2: 2 }),
+            makeStage7Train(s, { id: '1002D', type: '特急', typeClass: 'express', dir: 'L', spawnMin: 28, isPassAll: true }),
+            makeStage7Train(s, { id: '123D', type: '普通', typeClass: 'local', dir: 'R', spawnMin: 38, d0: 2, d1: 2.5, d2: 2 })
+          ];
+        }
+      },
+      evening: {
+        id: 'evening', name: '夕方勤務(5駅CTC)', startSec: 17 * 3600 + 30 * 60,
+        build() {
+          const s = this.startSec;
+          return [
+            makeStage7Train(s, { id: '521D', type: '普通', typeClass: 'local', dir: 'R', spawnMin: 1, d0: 2, d1: 3.5, d2: 2 }),
+            makeStage7Train(s, { id: '522D', type: '普通', typeClass: 'local', dir: 'L', spawnMin: 2, d0: 2, d1: 2.5, d2: 2 }),
+            makeStage7Train(s, { id: '5083レ', type: '貨物', typeClass: 'freight', dir: 'R', spawnMin: 16, d0: 2, d1: 14, d2: 2 }),
+            makeStage7Train(s, { id: '2007D', type: '特急', typeClass: 'express', dir: 'R', spawnMin: 28, isPassAll: true }),
+            makeStage7Train(s, { id: '524D', type: '普通', typeClass: 'local', dir: 'L', spawnMin: 39, d0: 2, d1: 2.5, d2: 2 })
+          ];
+        }
+      },
+      night: {
+        id: 'night', name: '夜勤務(深夜貨物)', startSec: 1 * 3600,
+        build() {
+          const s = this.startSec;
+          return [
+            makeStage7Train(s, { id: '3051レ', type: '貨物', typeClass: 'freight', dir: 'R', spawnMin: 1, d0: 2, d1: 14, d2: 2 }),
+            makeStage7Train(s, { id: '51レ', type: '高速貨物', typeClass: 'freight', dir: 'R', spawnMin: 13, isPassAll: true }),
+            makeStage7Train(s, { id: '3052レ', type: '貨物', typeClass: 'freight', dir: 'L', spawnMin: 28, d0: 2, d1: 12, d2: 2 }),
+            makeStage7Train(s, { id: '50レ', type: '高速貨物', typeClass: 'freight', dir: 'L', spawnMin: 40, isPassAll: true })
+          ];
+        }
+      },
+      random: {
+        id: 'random', name: 'ランダム(5駅CTC)', startSec: 10 * 3600,
+        build() {
+          const s = (9 + Math.floor(Math.random() * 8)) * 3600;
+          this.startSec = s;
+          const flip = Math.random() < 0.5;
+          return [
+            makeStage7Train(s, { id: '721D', type: '普通', typeClass: 'local', dir: 'R', spawnMin: 1, d0: 2, d1: 3.5, d2: 2 }),
+            makeStage7Train(s, { id: '722D', type: '普通', typeClass: 'local', dir: 'L', spawnMin: 2, d0: 2, d1: 2.5, d2: 2 }),
+            makeStage7Train(s, { id: flip ? '6052レ' : '6051レ', type: '貨物', typeClass: 'freight', dir: flip ? 'L' : 'R', spawnMin: 16, d0: 2, d1: 14, d2: 2 }),
+            makeStage7Train(s, { id: flip ? '1008D' : '1009D', type: '特急', typeClass: 'express', dir: flip ? 'L' : 'R', spawnMin: 28, isPassAll: true }),
+            makeStage7Train(s, { id: flip ? '723D' : '724D', type: '普通', typeClass: 'local', dir: flip ? 'R' : 'L', spawnMin: 39, d0: 2, d1: 2.5, d2: 2 })
+          ];
+        }
+      }
     }
   };
 
@@ -1145,6 +1290,14 @@ window.TIMETABLE = (function () {
         return { col4Text: fmt(firstLeg.arrTime), col5Text: `入換 ${fmt(firstLeg.depTime)}` };
       }
       return { col4Text: firstLeg.isPass ? '通過' : fmt(firstLeg.arrTime), col5Text: fmt(firstLeg.depTime) };
+    }
+    if (stageId === 'stage7') {
+      const sakuraLeg = legs.find((l) => l.station === 'sakura');
+      const kaedeLeg = legs.find((l) => l.station === 'kaede');
+      return {
+        col4Text: sakuraLeg.isPass ? `通過 ${fmt(sakuraLeg.depTime)}` : fmt(sakuraLeg.depTime),
+        col5Text: kaedeLeg.isPass ? `通過 ${fmt(kaedeLeg.depTime)}` : fmt(kaedeLeg.depTime)
+      };
     }
     if (stageId === 'stage6') {
       const firstMain = firstLeg.startParked ? legs[1] : firstLeg;

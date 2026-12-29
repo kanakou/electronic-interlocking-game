@@ -47,6 +47,9 @@ window.Simulation = (function () {
           progress: parked ? 0.15 : 0,
           dwellElapsed: 0,
           reverseTimer: 0,
+          stickStoppedTracks: {},
+          stickStopTimer: null,
+          stickStationName: null,
           wasHeldAtHome: false,
           delaySec: 0,
           wrongTrack: false,
@@ -266,8 +269,33 @@ window.Simulation = (function () {
 
       if (tr.state === 'approaching') {
         const prev = tr.progress;
-        const isInterStation = leg.approachTrack === 'BT1' || leg.approachTrack === 'BT2';
+        const appTrackObj = STATION.TRACKS[leg.approachTrack];
+        const isInterStation = !!(appTrackObj && appTrackObj.isBlock);
         const duration = isInterStation ? 13.5 : (leg.approachTrack === 'HD1' ? 5.5 : 10.5);
+
+        // Stick-station (棒線駅) intermediate passenger stop for Local trains
+        if (appTrackObj && appTrackObj.stickStation && !leg.isPass && tr.type === '普通' && !tr.stickStoppedTracks[leg.approachTrack]) {
+          const stInfo = appTrackObj.stickStation;
+          if (tr.stickStopTimer !== null) {
+            tr.stickStopTimer -= dt;
+            if (tr.stickStopTimer <= 0) {
+              tr.stickStoppedTracks[leg.approachTrack] = true;
+              tr.stickStopTimer = null;
+              tr.stickStationName = null;
+            }
+            this.updateTrainXY(tr);
+            return;
+          }
+          if (tr.progress + (dt / duration) * tr.speedMult >= stInfo.atProgress) {
+            tr.progress = stInfo.atProgress;
+            tr.stickStopTimer = stInfo.dwellPlaySec || 3.5;
+            tr.stickStationName = stInfo.name;
+            this.emitLog('info', `【棒線駅停車】${tr.id}が${stInfo.name}（棒線駅）に停車しました。`);
+            this.updateTrainXY(tr);
+            return;
+          }
+        }
+
         tr.progress += (dt / duration) * tr.speedMult;
 
         // Release previous station/shunt departure route once train clears its exit throat
@@ -459,7 +487,8 @@ window.Simulation = (function () {
               tr.activeExitThroat = null;
               tr.activeNextBlock = null;
               tr.progress = 0.02;
-              if (nextLeg.approachTrack === 'BT1' || nextLeg.approachTrack === 'BT2') {
+              const nextTrackObj = STATION.TRACKS[nextLeg.approachTrack];
+              if (nextTrackObj && nextTrackObj.isBlock) {
                 SOUND.approach();
               }
             }

@@ -692,11 +692,16 @@
     switch (tr.state) {
       case 'scheduled':
         return { text: '接近前', cls: 'st-scheduled' };
-      case 'approaching':
+      case 'approaching': {
+        if (tr.stickStopTimer > 0 && tr.stickStationName) {
+          return { text: `${tr.stickStationName}(棒線) 停車中`, cls: 'st-stopped' };
+        }
         if (isPrewarningHomeRed(tr)) {
           return { text: `⚠ 場内未開通 (${leg.homeSignal})`, cls: 'st-prewarn' };
         }
-        return { text: leg.approachTrack === 'BT1' || leg.approachTrack === 'BT2' ? `駅間走行 → ${leg.stationName}` : `${leg.stationName} 接近中`, cls: 'st-approaching' };
+        const appTrackObj = STATION.TRACKS[leg.approachTrack];
+        return { text: (appTrackObj && appTrackObj.isBlock) ? `駅間走行 → ${leg.stationName}` : `${leg.stationName} 接近中`, cls: 'st-approaching' };
+      }
       case 'reversing':
         return { text: '引上線停車中（エンド交換中）', cls: 'st-entering' };
       case 'held_home':
@@ -784,7 +789,8 @@
         const trackObj = STATION.TRACKS[leg.approachTrack];
         const blockName = trackObj ? trackObj.shortName : leg.approachTrack;
         const isWarn = isPrewarningHomeRed(tr);
-        const durPlay = (leg.approachTrack === 'BT1' || leg.approachTrack === 'BT2') ? 13.5 : (leg.approachTrack === 'HD1' ? 5.5 : 10.5);
+        const appTrackObj = STATION.TRACKS[leg.approachTrack];
+        const durPlay = (appTrackObj && appTrackObj.isBlock) ? 13.5 : (leg.approachTrack === 'HD1' ? 5.5 : 10.5);
         const remClockSec = Math.max(0, ((0.92 - tr.progress) * durPlay / tr.speedMult) * (sim.clockScale || 1));
         const remText = remClockSec > 1 ? `あと${TIMETABLE.formatWait(remClockSec)}` : 'まもなく場内';
         chips.push(`

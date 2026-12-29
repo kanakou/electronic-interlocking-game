@@ -801,6 +801,9 @@ window.Renderer = (function () {
         if (tr.state === 'reversing') {
           badge = 'エンド交換';
           badgeColor = '#38bdf8';
+        } else if (tr.state === 'approaching' && tr.stickStopTimer > 0 && tr.stickStationName) {
+          badge = `${tr.stickStationName}停車`;
+          badgeColor = '#38bdf8';
         } else if (tr.state === 'held_home') {
           badge = curLeg.isShuntReverse ? '入換待' : '場内停止';
           badgeColor = curLeg.isShuntReverse ? '#38bdf8' : '#ff5252';
