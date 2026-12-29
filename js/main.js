@@ -719,12 +719,19 @@
     );
   });
 
+  const SPEED_LEVELS = [0.5, 1, 1.5, 2, 4];
+
+  function setSpeed(spd) {
+    if (!SPEED_LEVELS.includes(spd)) return;
+    sim.speed = spd;
+    dom.speedBtns.forEach((b) => b.classList.toggle('active', Number(b.dataset.speed) === spd));
+  }
+
   dom.speedBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
       const spd = Number(btn.dataset.speed) || 1;
-      sim.speed = spd;
       SOUND.click();
-      dom.speedBtns.forEach((b) => b.classList.toggle('active', b === btn));
+      setSpeed(spd);
     });
   });
 
@@ -831,15 +838,30 @@
 
   // Keyboard shortcuts
   window.addEventListener('keydown', (e) => {
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
     if (e.key === 'Escape') {
       uiState.selectedSignal = null;
       setCancelMode(false);
       dom.modalHelp.hidden = true;
       dom.modalShift.hidden = true;
       setStatusMessage('info', '待機', '選択を解除しました。');
-    } else if (e.code === 'Space' && dom.modalShift.hidden && dom.modalHelp.hidden && dom.modalResult.hidden) {
-      e.preventDefault();
-      dom.btnPause.click();
+    } else if (dom.modalShift.hidden && dom.modalHelp.hidden && dom.modalResult.hidden) {
+      if (e.code === 'Space') {
+        e.preventDefault();
+        dom.btnPause.click();
+      } else if (e.key >= '1' && e.key <= '5') {
+        const idx = Number(e.key) - 1;
+        SOUND.click();
+        setSpeed(SPEED_LEVELS[idx]);
+      } else if (e.key === '[' || e.key === '-') {
+        const idx = Math.max(0, SPEED_LEVELS.indexOf(sim.speed) - 1);
+        SOUND.click();
+        setSpeed(SPEED_LEVELS[idx]);
+      } else if (e.key === ']' || e.key === '+' || e.key === '=') {
+        const idx = Math.min(SPEED_LEVELS.length - 1, SPEED_LEVELS.indexOf(sim.speed) + 1);
+        SOUND.click();
+        setSpeed(SPEED_LEVELS[idx]);
+      }
     }
   });
 

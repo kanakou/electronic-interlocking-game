@@ -28,9 +28,11 @@
       <div class="controls-cluster">
         <div class="btn-group" role="group" aria-label="シミュレーション速度">
           <button class="ctrl-btn" id="btn-pause" title="一時停止 / 再開 (Space)">⏸ 一時停止</button>
-          <button class="ctrl-btn speed-btn active" data-speed="1">1x</button>
-          <button class="ctrl-btn speed-btn" data-speed="2">2x</button>
-          <button class="ctrl-btn speed-btn" data-speed="4">4x</button>
+          <button class="ctrl-btn speed-btn" data-speed="0.5" title="0.5倍速 (キー: 1)">0.5x</button>
+          <button class="ctrl-btn speed-btn active" data-speed="1" title="1倍速 (キー: 2)">1x</button>
+          <button class="ctrl-btn speed-btn" data-speed="1.5" title="1.5倍速 (キー: 3)">1.5x</button>
+          <button class="ctrl-btn speed-btn" data-speed="2" title="2倍速 (キー: 4)">2x</button>
+          <button class="ctrl-btn speed-btn" data-speed="4" title="4倍速 (キー: 5)">4x</button>
         </div>
 
         <div class="btn-group" role="group" aria-label="時計モード">
@@ -153,7 +155,7 @@
         <div class="legend-item"><span class="dot-swatch dot-red"></span>停止（赤）</div>
         <div class="legend-item"><span class="btn-swatch btn-swatch-ent">1R▶</span>始点ボタン（信号名と連動）</div>
         <div class="legend-item"><span class="btn-swatch btn-swatch-ext">1番着</span>終点ボタン（始点選択で点滅）</div>
-        <div class="legend-hint">Esc: 選択解除 ／ Space: 一時停止</div>
+        <div class="legend-hint">Esc: 選択/取消解除 ／ Space: 一時停止 ／ 1〜5・[ ]: 速度変更</div>
       </div>
     </main>
 
