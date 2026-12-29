@@ -21,6 +21,7 @@
     sysLed: document.getElementById('sys-led'),
     btnPause: document.getElementById('btn-pause'),
     speedBtns: Array.from(document.querySelectorAll('.speed-btn')),
+    btnClockMode: document.getElementById('btn-clock-mode'),
     btnSound: document.getElementById('btn-sound'),
     btnRestart: document.getElementById('btn-restart'),
     btnShiftMenu: document.getElementById('btn-shift-menu'),
@@ -560,9 +561,13 @@
     if (sim.clockMode === 'real') {
       dom.clockModePill.textContent = '等倍 1:1';
       dom.clockModePill.className = 'clock-mode-pill mode-real';
+      dom.btnClockMode.textContent = '⏱ 等倍';
+      dom.btnClockMode.classList.add('active');
     } else {
       dom.clockModePill.textContent = `${sim.clockScale}倍時計`;
       dom.clockModePill.className = 'clock-mode-pill';
+      dom.btnClockMode.textContent = '⏩ ゲーム時間';
+      dom.btnClockMode.classList.remove('active');
     }
     dom.hudScore.textContent = String(sim.stats.score);
     dom.hudProgress.textContent = `${sim.stats.completedCount}/${sim.trains.length}`;
@@ -704,6 +709,18 @@
       SOUND.click();
       dom.speedBtns.forEach((b) => b.classList.toggle('active', b === btn));
     });
+  });
+
+  dom.btnClockMode.addEventListener('click', () => {
+    SOUND.click();
+    const nextMode = sim.clockMode === 'real' ? 'game' : 'real';
+    sim.setClockMode(nextMode);
+    modalSelectedClockMode = nextMode;
+    updateClockModeButtons();
+    renderTimetable(true);
+    updateHUD();
+    const label = nextMode === 'real' ? '実時間（等倍 1:1）' : `ゲーム時間（${sim.clockScale}倍時計）`;
+    setStatusMessage('info', '時計切替', `時計モードを「${label}」へ切り替えました（進行状態はそのまま維持されます）。`);
   });
 
   dom.btnSound.addEventListener('click', () => {

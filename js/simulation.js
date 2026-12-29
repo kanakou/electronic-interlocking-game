@@ -77,6 +77,39 @@ window.Simulation = (function () {
       this.stats.lockErrors += 1;
     }
 
+    // Live mid-shift toggle between 'real' (1:1) and 'game' (compressed 1-hour) without losing progress!
+    setClockMode(mode) {
+      const stage = STATION.getStage();
+      const targetMode = mode === 'real' ? 'real' : 'game';
+      const targetScale = targetMode === 'real' ? 1 : (stage.gameClockScale || TIMETABLE.CLOCK_SCALE);
+      if (this.clockMode === targetMode && this.clockScale === targetScale) return;
+
+      const ratio = targetScale / (this.clockScale || 1);
+      const s = this.startSec;
+      const scaleT = (t) => s + (t - s) * ratio;
+
+      this.simTime = scaleT(this.simTime);
+      this.stats.totalDelaySec = Math.round(this.stats.totalDelaySec * ratio);
+
+      this.trains.forEach((tr) => {
+        tr.spawnTime = Math.round(scaleT(tr.spawnTime));
+        tr.dwellElapsed *= ratio;
+        tr.delaySec = Math.round(tr.delaySec * ratio);
+        tr.legs.forEach((lg) => {
+          lg.arrTime = Math.round(scaleT(lg.arrTime));
+          lg.depTime = Math.round(scaleT(lg.depTime));
+          lg.dwell = Math.round(lg.dwell * ratio);
+          lg.minDwell = Math.round(lg.minDwell * ratio);
+        });
+        const cols = TIMETABLE.formatTrainColumns(this.stageId, tr, targetScale);
+        tr.col4Text = cols.col4Text;
+        tr.col5Text = cols.col5Text;
+      });
+
+      this.clockMode = targetMode;
+      this.clockScale = targetScale;
+    }
+
     getCurrentLeg(tr) {
       return tr.legs[tr.legIndex] || tr.legs[tr.legs.length - 1];
     }
