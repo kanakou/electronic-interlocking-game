@@ -285,8 +285,13 @@ window.Simulation = (function () {
             tr.progress = 0.02;
             this.updateTrainXY(tr);
             SOUND.approach();
-            const dirLabel = tr.dir === 'R' ? '下り（桜町方）' : '上り（青葉方）';
-            this.emitLog('info', `【列車接近】${tr.id}（${tr.type}・${dirLabel}）が${leg.approachTrack}に進入しました。`);
+            const stage = STATION.getStage();
+            const appLabels = stage && stage.approachLabels;
+            const rawLabel = appLabels ? (tr.dir === 'R' ? appLabels.down : appLabels.up) : null;
+            const dirLabel = rawLabel ? rawLabel.replace(/接近\s*/, '') : (tr.dir === 'R' ? '下り' : '上り');
+            const trackObj = STATION.TRACKS[leg.approachTrack];
+            const trackLabel = trackObj ? trackObj.name : leg.approachTrack;
+            this.emitLog('info', `【列車接近】${tr.id}（${tr.type}・${dirLabel}）が${trackLabel}に進入しました。`);
           }
         }
         return;

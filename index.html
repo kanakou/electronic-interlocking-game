@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CTC電子連動盤シミュレーター — 白樺〜楓川 単線2駅制御卓</title>
+  <title>CTC電子連動盤シミュレーター — 全7ステージ 電子連動制御卓</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -72,7 +72,7 @@
           <div class="howto-card">
             <div class="howto-step">STEP 2</div>
             <h3>終点ボタンで進路開通</h3>
-            <p>点滅中の<strong>終点ボタン</strong>（<code>1番着</code> <code>下り発▶</code> など）を押すと転てつ器が転換し、<strong>白線点灯・信号が青</strong>に変わります。</p>
+            <p>点滅中の<strong>終点ボタン</strong>（<code>1番着</code> <code>下り発▶</code> など）を押すと転てつ器が転換し、<strong>白線点灯・信号が進行（青）／注意（黄）</strong>に変わります（場内は前方出発が赤のとき注意・黄）。</p>
           </div>
           <div class="howto-card">
             <div class="howto-step">STEP 3</div>
@@ -184,7 +184,7 @@
         <div class="calling-on-banner" id="calling-on-banner" hidden>
           ⚡ 誘導信号モード中 — 連結待ち列車がいる番線への進路（始点→終点）を構成してください（1回使用 / Esc で解除）
         </div>
-        <svg id="interlocking-svg" viewBox="0 0 1440 430" preserveAspectRatio="xMidYMid meet" aria-label="白樺〜楓川 CTC電子連動盤">
+        <svg id="interlocking-svg" viewBox="0 0 1440 430" preserveAspectRatio="xMidYMid meet" aria-label="CTC電子連動盤">
           <defs>
             <filter id="glow-white" filterUnits="userSpaceOnUse" x="0" y="0" width="1440" height="430">
               <feGaussianBlur stdDeviation="3" result="blur" />
@@ -310,7 +310,7 @@
       <div class="stage-section-label">① ステージ選択</div>
       <div class="stage-grid" id="stage-grid"></div>
 
-      <div class="stage-section-label">② 時計モード選択（Stage 1〜3はゲーム時間／Stage 4〜6は等倍がデフォルト）</div>
+      <div class="stage-section-label">② 時計モード選択（Stage 1〜3はゲーム時間／Stage 4〜7は等倍がデフォルト）</div>
       <div class="clock-mode-grid" id="clock-mode-grid">
         <button type="button" class="clock-mode-btn" data-clock-mode="real">
           <span class="cm-title">⏱ 実時間（等倍 1:1）</span>
@@ -406,7 +406,7 @@
   <div class="modal-backdrop" id="modal-help" hidden>
     <div class="modal-card help-card">
       <div class="modal-header">
-        <h2>白樺駅 信号取扱マニュアル</h2>
+        <h2>CTC電子連動盤 信号取扱マニュアル</h2>
         <button class="modal-close" id="close-help-modal" aria-label="閉じる">✕</button>
       </div>
       <div class="help-body">
@@ -414,7 +414,7 @@
         <ol>
           <li>信号機の横にある<strong>始点ボタン</strong>（例：<code>1R▶</code> 下り場内、<code>3R▶</code> 1番下り出発）をクリックします。</li>
           <li>進路を構成できる<strong>終点ボタン</strong>（例：<code>1番着</code> <code>2番着</code> <code>側線着</code> <code>下り発▶</code>）が点滅します。</li>
-          <li>点滅している終点ボタンを押すと、転てつ器が転換し、<strong>進路が白く点灯</strong>して<strong>信号が青（進行）</strong>になります。</li>
+          <li>点滅している終点ボタンを押すと、転てつ器が転換し、<strong>進路が白く点灯</strong>して信号が開通します（出発は<strong>青・進行</strong>、場内は前方出発が赤のとき<strong>黄・注意</strong>／開通済みで<strong>青・進行</strong>、入換は<strong>白</strong>）。</li>
         </ol>
 
         <h3>2. 連動鎖錠と単線行き違い</h3>

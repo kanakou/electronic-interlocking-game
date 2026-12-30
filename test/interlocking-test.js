@@ -335,12 +335,50 @@ console.log('\n=== 4. 多現示（注意Y/進行G/入換W）＆ 接近鎖錠（�
     failures.push('[approach-lock] 10秒経過後に自動解錠されませんでした');
   }
 
-  // 4d. Stage 5 shunting signal shows White ('W')
+  // 4d. Stage 5 & Stage 6 shunting signals / dual-purpose shunting routes show White ('W') and lock/unlock properly
   STATION.setStage('stage5');
   il.reset();
   const rs = il.setRoute('13R-HD1');
   if (!rs.ok || il.signals['13R'] !== 'W') {
     failures.push(`[shunt-aspect] Stage 5 入換信号機13RがW(白)になりませんでした: ${il.signals['13R']}`);
+  }
+  il.reset();
+  const r5h = il.setRoute('5R-HD1');
+  if (!r5h.ok || il.signals['5R'] !== 'W') {
+    failures.push(`[shunt-aspect] Stage 5 兼用入換進路5R-HD1がW(白)になりませんでした: ${il.signals['5R']}`);
+  }
+  if (il.checkRoute('5R-DOWN').ok || il.checkRoute('7R-HD1').ok) {
+    failures.push('[shunt-lock] Stage 5 5R-HD1開通中に競合進路(5R-DOWN / 7R-HD1)が構成可能になってしまいました');
+  }
+  il.cancelRouteBySignal('5R');
+  if (il.signals['5R'] !== 'R' || !il.checkRoute('7R-HD1').ok) {
+    failures.push('[shunt-lock] Stage 5 5R-HD1取消後に復位・解錠されませんでした');
+  }
+
+  STATION.setStage('stage6');
+  il.reset();
+  const r6s = il.setRoute('6L-ST1');
+  if (!r6s.ok || il.signals['6L'] !== 'W') {
+    failures.push(`[shunt-aspect] Stage 6 兼用入換進路6L-ST1がW(白)になりませんでした: ${il.signals['6L']}`);
+  }
+  if (il.checkRoute('6L-UP').ok || il.checkRoute('13R-S2T').ok) {
+    failures.push('[shunt-lock] Stage 6 6L-ST1開通中に競合進路(6L-UP / 13R-S2T)が構成可能になってしまいました');
+  }
+  il.releaseRoute('6L-ST1');
+  if (il.signals['6L'] !== 'R' || !il.checkRoute('13R-S2T').ok) {
+    failures.push('[shunt-lock] Stage 6 6L-ST1解錠後に復位・競合解除されませんでした');
+  }
+  il.reset();
+  const r35k = il.setRoute('35R-KT3');
+  if (!r35k.ok || il.signals['35R'] !== 'W') {
+    failures.push(`[shunt-aspect] Stage 6 兼用入換進路35R-KT3がW(白)になりませんでした: ${il.signals['35R']}`);
+  }
+  if (il.checkRoute('35R-DOWN').ok || il.checkRoute('38L-K2T').ok) {
+    failures.push('[shunt-lock] Stage 6 35R-KT3開通中に競合進路(35R-DOWN / 38L-K2T)が構成可能になってしまいました');
+  }
+  il.cancelRouteBySignal('35R');
+  if (il.signals['35R'] !== 'R' || !il.checkRoute('38L-K2T').ok) {
+    failures.push('[shunt-lock] Stage 6 35R-KT3取消後に復位・解錠されませんでした');
   }
 
   if (failures.length === 0) {

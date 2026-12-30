@@ -187,7 +187,7 @@ for (const stageId of STAGES.ORDER) {
       failures.push(`[試験5:定位現示] ${stageId} ${route.signal}: 定位でRではありません`);
     }
     il.setRoute(route.id);
-    const isShunt = (sig && sig.kind === 'shunt') || route.kind === 'shunt';
+    const isShunt = (sig && sig.kind === 'shunt') || !!route.isShunt;
     if (isShunt) {
       if (il.signals[route.signal] !== 'W') {
         failures.push(`[試験5:入換現示] ${stageId} ${route.id}: 入換信号${route.signal}がW(白)ではなく${il.signals[route.signal]}`);

@@ -713,6 +713,10 @@ window.Renderer = (function () {
           } else if (aspect === 'Y') {
             node.yellowLens.setAttribute('fill', '#ffbe0b');
             node.yellowLens.setAttribute('filter', 'url(#glow-amber)');
+          } else if (aspect === 'W') {
+            // Dual-purpose departure/shunt signal showing white proceed for a shunting route
+            node.yellowLens.setAttribute('fill', '#ffffff');
+            node.yellowLens.setAttribute('filter', 'url(#glow-white)');
           } else if (aspect === 'C') {
             // Calling-on indication: Red + glowing Cyan-White lamp
             node.redLens.setAttribute('fill', '#ff2a2a');
@@ -723,12 +727,12 @@ window.Renderer = (function () {
             node.redLens.setAttribute('filter', 'url(#glow-red)');
           }
 
-          const accent = isSelected ? '#fef08a' : aspect === 'C' ? '#67e8f9' : aspect === 'G' ? '#4ade80' : aspect === 'Y' ? '#fbbf24' : '#c5dad8';
+          const accent = isSelected ? '#fef08a' : aspect === 'W' ? '#ffffff' : aspect === 'C' ? '#67e8f9' : aspect === 'G' ? '#4ade80' : aspect === 'Y' ? '#fbbf24' : '#c5dad8';
           node.box.setAttribute('stroke', accent);
           node.box.setAttribute('stroke-width', isSelected ? 2.4 : 1.5);
-          node.leader.setAttribute('stroke', isSelected ? '#fef08a' : aspect === 'C' ? '#67e8f9' : aspect === 'G' ? '#4ade80' : aspect === 'Y' ? '#fbbf24' : 'rgba(220, 238, 236, 0.55)');
-          node.plate.setAttribute('stroke', isSelected ? '#fef08a' : aspect === 'C' ? '#67e8f9' : aspect === 'G' ? '#4ade80' : aspect === 'Y' ? '#fbbf24' : '#9db6b3');
-          node.sigLabel.setAttribute('fill', isSelected ? '#fef08a' : aspect === 'C' ? '#a5f3fc' : aspect === 'G' ? '#86efac' : aspect === 'Y' ? '#fde047' : '#f1f7f6');
+          node.leader.setAttribute('stroke', isSelected ? '#fef08a' : aspect === 'W' ? '#f8fafc' : aspect === 'C' ? '#67e8f9' : aspect === 'G' ? '#4ade80' : aspect === 'Y' ? '#fbbf24' : 'rgba(220, 238, 236, 0.55)');
+          node.plate.setAttribute('stroke', isSelected ? '#fef08a' : aspect === 'W' ? '#ffffff' : aspect === 'C' ? '#67e8f9' : aspect === 'G' ? '#4ade80' : aspect === 'Y' ? '#fbbf24' : '#9db6b3');
+          node.sigLabel.setAttribute('fill', isSelected ? '#fef08a' : aspect === 'W' ? '#ffffff' : aspect === 'C' ? '#a5f3fc' : aspect === 'G' ? '#86efac' : aspect === 'Y' ? '#fde047' : '#f1f7f6');
         }
       });
 

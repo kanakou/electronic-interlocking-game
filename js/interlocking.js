@@ -201,8 +201,8 @@ window.Interlocking = (function () {
           this.signals[sigId] = 'C';
           return;
         }
-        // Shunting signal -> White proceed ('W')
-        if ((sig && sig.kind === 'shunt') || route.kind === 'shunt') {
+        // Shunting signal or shunting route -> White proceed ('W')
+        if ((sig && sig.kind === 'shunt') || route.isShunt) {
           this.signals[sigId] = 'W';
           return;
         }
@@ -266,7 +266,7 @@ window.Interlocking = (function () {
       const isApproaching = active.route.kind === 'home' && this.isTrackOccupied(active.route.fromTrack);
       if (isApproaching) {
         const sig = STATION.SIGNALS[signalId];
-        const duration = (sig && sig.kind === 'shunt') ? 5 : 10;
+        const duration = ((sig && sig.kind === 'shunt') || active.route.isShunt) ? 5 : 10;
         active.signalCleared = false;
         active.approachLockRemaining = duration;
         this.syncSignalAspects();

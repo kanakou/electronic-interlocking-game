@@ -627,7 +627,7 @@
 
     if (!uiState.selectedSignal) {
       SOUND.click();
-      setStatusMessage('warn', '操作順序', '先に信号機の横にある始点ボタン（1R〜8L）を押してください。');
+      setStatusMessage('warn', '操作順序', '先に信号機の横にある始点ボタン（例：1R▶・◀2L など）を押してください。');
       return;
     }
 
