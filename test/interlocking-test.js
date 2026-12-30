@@ -461,7 +461,7 @@ console.log('\n=== 6. 誘導信号＆連結（併合・機関車連結）テス�
     console.log('  PASS: Stage 4 昼勤務 本線＋支線併合連結（1202M + 704M → 1202M(併合)）を確認');
   }
 
-  // 6c. Stage 5 night end-to-end locomotive coupling (5081レ + 単1972レ -> 5081レ(重連))
+  // 6c. Stage 5 night end-to-end shunting-locomotive coupling (5081レ + 入換DE10 -> 入換5081レ)
   const sim5 = new Simulation(il, {});
   sim5.reset('night', 'stage5');
   sim5.speed = 4;
@@ -494,12 +494,12 @@ console.log('\n=== 6. 誘導信号＆連結（併合・機関車連結）テス�
       }
     }
     sim5.step(0.25);
-    if (sim5.trains.some((t) => t.id === '5081レ(重連)')) coupled5 = true;
+    if (sim5.trains.some((t) => t.id === '入換5081レ')) coupled5 = true;
   }
   if (!coupled5 || !sim5.finished) {
-    failures.push(`[coupling] Stage 5 夜勤務の機関車連結(5081レ+単1972レ)または完走に失敗: coupled=${coupled5}, finished=${sim5.finished}`);
+    failures.push(`[coupling] Stage 5 夜勤務の入換機関車連結(5081レ+入換DE10)または完走に失敗: coupled=${coupled5}, finished=${sim5.finished}`);
   } else {
-    console.log('  PASS: Stage 5 夜勤務 貨物＋単機連結（5081レ + 単1972レ → 5081レ(重連)）を確認');
+    console.log('  PASS: Stage 5 夜勤務 貨物＋入換機連結（5081レ + 入換DE10 → 入換5081レ）を確認');
   }
 }
 

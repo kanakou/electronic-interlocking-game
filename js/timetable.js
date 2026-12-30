@@ -1101,14 +1101,14 @@ window.TIMETABLE = (function () {
             makeStage5Train(s, { id: '4082レ', type: '貨物', typeClass: 'freight', mode: 'pullout_freight', spawnSec: 8 }),
             makeStage5Train(s, { id: '51レ', type: '高速貨物', typeClass: 'freight', mode: 'main_down', spawnSec: 18, isPass: true }),
             makeStage5Train(s, { id: '50レ', type: '高速貨物', typeClass: 'freight', mode: 'main_up', spawnSec: 34, isPass: true }),
-            // 機関車連結入換: 5081レ(2/3番着・連結待)へ、留置1番の単1972レが引上線経由→⚡誘導信号で連結し重連で貨物庫入庫！
+            // 入換機関車連結: 本線貨物5081レ(2/3番着・連結待)へ、留置1番の入換機(入換DE10)が引上線経由→⚡誘導信号で連結し、貨物仕訳線へ入換入庫！
             makeStage5Train(s, {
               id: '5081レ', type: '貨物', typeClass: 'freight', mode: 'putaway_freight', spawnSec: 34, dwellSec: 36,
-              trackHint: '2/3番着・単機連結待',
-              coupleWait: { partnerId: '単1972レ', mergedId: '5081レ(重連)', mergedHint: '引上→貨物庫入庫(重連)', couplePrepSec: 5, allowedTracks: ['2T', '3T'] }
+              trackHint: '2/3番着・入換機連結待',
+              coupleWait: { partnerId: '入換DE10', mergedId: '入換5081レ', mergedHint: '入換機牽引→引上→貨物仕訳線', couplePrepSec: 5, allowedTracks: ['2T', '3T'] }
             }),
             makeStage5Train(s, {
-              id: '単1972レ', type: '単機', typeClass: 'light', mode: 'pullout_depot', spawnSec: 42,
+              id: '入換DE10', type: '入換機', typeClass: 'light', mode: 'pullout_depot', spawnSec: 42,
               trackHint: '留置1→引上→⚡誘導で連結',
               coupleJoin: { targetId: '5081レ' }
             }),
