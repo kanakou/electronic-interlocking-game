@@ -53,25 +53,23 @@ window.TIMETABLE = (function () {
   // Helper: minutes offset -> seconds
   const min = (m) => Math.round(m * 60);
 
-  // ===== Stage 1 Builder (Single Station: 白樺駅, 1-Hour Realistic Single-Track) =====
+  // ===== Shared Single-Station Builder (Stage 1: 白樺駅 / Stage 3: 桜町ターミナル) =====
   // Play-time to arrive from spawn: ~(10.5 + 5.2 + 3.3) / spd * 15s ≈ 285 / spd timetable sec (~4.7m)
-  function makeStage1Train(startSec, cfg) {
+  function makeSingleStationTrain(startSec, cfg, spec) {
     const spd = speedFor(cfg.type);
     const typeClass = cfg.typeClass || typeClassFor(cfg.type);
     const isDown = cfg.dir === 'R';
     const spawnTime = startSec + min(cfg.spawnMin);
     const isPass = !!cfg.isPass;
     const tb = cfg.turnback || null;
-    const dwell = isPass ? 0 : min(cfg.dwellMin ?? (tb ? 6 : 2));
+    const dwell = isPass ? 0 : min(cfg.dwellMin ?? (tb ? spec.tbDefaultDwellMin : 2));
     const arrTime = spawnTime + Math.round(285 / spd);
     const depTime = isPass ? arrTime + Math.round(60 / spd) : arrTime + dwell;
 
     const exitDir = tb ? tb.nextDir : cfg.dir;
-    const exitThroat = exitDir === 'R' ? '12T' : '11T';
-    const nextBlock = exitDir === 'R' ? 'AT2' : 'AT1';
-    const defaultHint = tb
-      ? `1・2番折返(→${tb.nextId})`
-      : (cfg.type === '貨物' ? '貨物側線' : (isPass ? '1番通過' : '1・2番線'));
+    const exitThroat = exitDir === 'R' ? spec.exitThroatR : spec.exitThroatL;
+    const nextBlock = exitDir === 'R' ? spec.nextBlockR : spec.nextBlockL;
+    const defaultHint = spec.defaultHint({ cfg, tb, isDown, isPass });
 
     return {
       id: cfg.id,
@@ -82,15 +80,13 @@ window.TIMETABLE = (function () {
       spawnTime,
       speedMult: spd,
       trackHint: cfg.trackHint || defaultHint,
-      col4Text: isPass ? '通過' : formatHHMM(arrTime),
-      col5Text: tb ? `折返 ${formatHHMM(depTime)}` : formatHHMM(depTime),
       legs: [{
-        station: 'shirakaba',
-        stationName: '白樺',
+        station: spec.station,
+        stationName: spec.stationName,
         dir: cfg.dir,
-        approachTrack: isDown ? 'AT1' : 'AT2',
+        approachTrack: isDown ? spec.approachR : spec.approachL,
         homeSignal: isDown ? '1R' : '2L',
-        enterThroat: isDown ? '11T' : '12T',
+        enterThroat: isDown ? spec.enterThroatR : spec.enterThroatL,
         exitThroat,
         nextBlock,
         expectedNextBlock: nextBlock,
@@ -100,19 +96,45 @@ window.TIMETABLE = (function () {
         dwell,
         minDwell: isPass ? 0 : Math.min(dwell, 60), // minimum 1 timetable min (4 real sec)
         isPass,
-        trackRule: cfg.trackRule || (cfg.type === '貨物' ? 'freight' : 'platform'),
+        trackRule: cfg.trackRule || spec.defaultTrackRule({ cfg, tb }),
         turnback: tb ? {
           nextId: tb.nextId,
           nextType: tb.nextType || cfg.type,
           nextTypeClass: tb.nextTypeClass || typeClass,
           nextDir: tb.nextDir,
           minTurnbackSec: min(tb.minTurnbackMin ?? 3),
-          requiredTrack: tb.requiredTrack || null,
+          requiredTrack: tb.requiredTrack || spec.defaultTbTrack,
           fallbackDir: cfg.dir,
-          fallbackNextBlock: isDown ? 'AT2' : 'AT1'
+          fallbackNextBlock: isDown ? spec.nextBlockR : spec.nextBlockL
         } : null
       }]
     };
+  }
+
+  // ===== Stage 1 Builder (Single Station: 白樺駅, 1-Hour Realistic Single-Track) =====
+  const STAGE1_SPEC = {
+    station: 'shirakaba',
+    stationName: '白樺',
+    approachR: 'AT1',
+    approachL: 'AT2',
+    enterThroatR: '11T',
+    enterThroatL: '12T',
+    exitThroatR: '12T',
+    exitThroatL: '11T',
+    nextBlockR: 'AT2',
+    nextBlockL: 'AT1',
+    tbDefaultDwellMin: 6,
+    defaultTbTrack: null,
+    defaultTrackRule: ({ cfg }) => (cfg.type === '貨物' ? 'freight' : 'platform'),
+    defaultHint: ({ cfg, tb, isPass }) => (
+      tb
+        ? `1・2番折返(→${tb.nextId})`
+        : (cfg.type === '貨物' ? '貨物側線' : (isPass ? '1番通過' : '1・2番線'))
+    )
+  };
+
+  function makeStage1Train(startSec, cfg) {
+    return makeSingleStationTrain(startSec, cfg, STAGE1_SPEC);
   }
 
   // ===== Stage 2 Builder (2-Station CTC: 白樺 ⇔ BT1 ⇔ 楓川, 1-Hour Realistic Single-Track) =====
@@ -131,11 +153,6 @@ window.TIMETABLE = (function () {
     const leg1Arr = leg0Dep + Math.round(450 / spd);
     const leg1Dep = leg1Pass ? leg1Arr + Math.round(60 / spd) : leg1Arr + leg1Dwell;
 
-    const shiraDep = isDown ? leg0Dep : leg1Dep;
-    const kaedeDep = isDown ? leg1Dep : leg0Dep;
-    const shiraPass = isDown ? leg0Pass : leg1Pass;
-    const kaedePass = isDown ? leg1Pass : leg0Pass;
-
     return {
       id: cfg.id,
       type: cfg.type,
@@ -144,8 +161,6 @@ window.TIMETABLE = (function () {
       spawnTime,
       speedMult: spd,
       trackHint: cfg.trackHint || (cfg.type === '貨物' ? '白樺:側線待避' : (leg0Pass && leg1Pass ? '両駅通過' : '1・2番線')),
-      col4Text: shiraPass ? `通過 ${formatHHMM(shiraDep)}` : formatHHMM(shiraDep),
-      col5Text: kaedePass ? `通過 ${formatHHMM(kaedeDep)}` : formatHHMM(kaedeDep),
       legs: isDown
         ? [
             {
@@ -179,69 +194,33 @@ window.TIMETABLE = (function () {
   }
 
   // ===== Stage 3 Builder (Double-Track Terminal: 桜町ターミナル, 1-Hour High-Density + Turnback) =====
+  const STAGE3_SPEC = {
+    station: 'sakura',
+    stationName: '桜町',
+    approachR: 'AT1D',
+    approachL: 'AT2U',
+    enterThroatR: '11T',
+    enterThroatL: '14T',
+    exitThroatR: '12T',
+    exitThroatL: '13T',
+    nextBlockR: 'AT2D',
+    nextBlockL: 'AT1U',
+    tbDefaultDwellMin: 5,
+    defaultTbTrack: '2T',
+    defaultTrackRule: ({ cfg, tb }) => (tb ? 'turnback2' : (cfg.type === '貨物' ? 'freight5' : 'platform')),
+    defaultHint: ({ cfg, tb, isDown, isPass }) => (
+      tb
+        ? `2番折返 → ${tb.nextId} (${tb.nextDir === 'L' ? '西上り' : '東下り'})`
+        : cfg.type === '貨物'
+          ? '貨物側線(5番)'
+          : isDown
+            ? (isPass ? '1番通過' : (cfg.preferWait ? '2番待避' : '1・2番線'))
+            : (isPass ? '4番通過' : (cfg.preferWait ? '3番待避' : '3・4番線'))
+    )
+  };
+
   function makeStage3Train(startSec, cfg) {
-    const spd = speedFor(cfg.type);
-    const isDown = cfg.dir === 'R';
-    const spawnTime = startSec + min(cfg.spawnMin);
-    const isPass = !!cfg.isPass;
-    const tb = cfg.turnback || null;
-    const dwell = isPass ? 0 : min(cfg.dwellMin ?? (tb ? 5 : 2));
-    const arrTime = spawnTime + Math.round(285 / spd);
-    const depTime = isPass ? arrTime + Math.round(60 / spd) : arrTime + dwell;
-
-    const defaultHint = tb
-      ? `2番折返 → ${tb.nextId} (${tb.nextDir === 'L' ? '西上り' : '東下り'})`
-      : cfg.type === '貨物'
-        ? '貨物側線(5番)'
-        : isDown
-          ? (isPass ? '1番通過' : (cfg.preferWait ? '2番待避' : '1・2番線'))
-          : (isPass ? '4番通過' : (cfg.preferWait ? '3番待避' : '3・4番線'));
-
-    const exitDir = tb ? tb.nextDir : cfg.dir;
-    const exitThroat = exitDir === 'R' ? '12T' : '13T';
-    const nextBlock = exitDir === 'R' ? 'AT2D' : 'AT1U';
-
-    const typeClass = cfg.typeClass || typeClassFor(cfg.type);
-    return {
-      id: cfg.id,
-      originId: cfg.id,
-      type: cfg.type,
-      typeClass,
-      dir: cfg.dir,
-      spawnTime,
-      speedMult: spd,
-      trackHint: cfg.trackHint || defaultHint,
-      col4Text: isPass ? '通過' : formatHHMM(arrTime),
-      col5Text: tb ? `折返 ${formatHHMM(depTime)}` : formatHHMM(depTime),
-      legs: [{
-        station: 'sakura',
-        stationName: '桜町',
-        dir: cfg.dir,
-        approachTrack: isDown ? 'AT1D' : 'AT2U',
-        homeSignal: isDown ? '1R' : '2L',
-        enterThroat: isDown ? '11T' : '14T',
-        exitThroat,
-        nextBlock,
-        expectedNextBlock: nextBlock,
-        arrTime,
-        depTime,
-        effectiveDepTime: depTime,
-        dwell,
-        minDwell: isPass ? 0 : Math.min(dwell, 60),
-        isPass,
-        trackRule: cfg.trackRule || (tb ? 'turnback2' : (cfg.type === '貨物' ? 'freight5' : 'platform')),
-        turnback: tb ? {
-          nextId: tb.nextId,
-          nextType: tb.nextType || cfg.type,
-          nextTypeClass: tb.nextTypeClass || typeClass,
-          nextDir: tb.nextDir,
-          minTurnbackSec: min(tb.minTurnbackMin ?? 3),
-          requiredTrack: tb.requiredTrack || '2T',
-          fallbackDir: cfg.dir,
-          fallbackNextBlock: isDown ? 'AT2D' : 'AT1U'
-        } : null
-      }]
-    };
+    return makeSingleStationTrain(startSec, cfg, STAGE3_SPEC);
   }
 
   // ===== Stage 4 Builder (Real-Time 1:1 Complex Junction: 中央ジャンクション) =====
@@ -285,8 +264,6 @@ window.TIMETABLE = (function () {
       spawnTime,
       speedMult: spd,
       trackHint: cfg.trackHint || defaultHint,
-      col4Text: isPass ? '通過' : formatClock(arrTime),
-      col5Text: tb ? `折返 ${formatClock(depTime)}` : formatClock(depTime),
       legs: [{
         station: 'chuo',
         stationName: '中央JCT',
@@ -342,8 +319,6 @@ window.TIMETABLE = (function () {
         trackHint: mode === 'pullout_freight'
           ? '貨物庫→引上→2/3番→西発'
           : '留置1→引上→2/3番→西発',
-        col4Text: `出庫 ${formatClock(pulloutTime)}`,
-        col5Text: `始発 ${formatClock(depMainTime)}`,
         legs: [
           {
             station: 'shinkawa', stationName: '新川',
@@ -380,8 +355,6 @@ window.TIMETABLE = (function () {
         spawnTime,
         speedMult: spd,
         trackHint: cfg.trackHint || (isFreight ? '2/3番→引上→貨物庫入庫' : '2/3番→引上→留置1入庫'),
-        col4Text: formatClock(arrTime),
-        col5Text: `入換 ${formatClock(shuntDepTime)}`,
         legs: [
           {
             station: 'shinkawa', stationName: '新川',
@@ -419,8 +392,6 @@ window.TIMETABLE = (function () {
       spawnTime,
       speedMult: spd,
       trackHint: cfg.trackHint || (isDown ? (isPass ? '1番通過 → 東本線' : '1・2番 → 東本線') : (isPass ? '4番通過 → 西本線' : '3・4番 → 西本線')),
-      col4Text: isPass ? '通過' : formatClock(arrTime),
-      col5Text: formatClock(depTime),
       legs: [{
         station: 'shinkawa', stationName: '新川',
         dir: isDown ? 'R' : 'L',
@@ -436,22 +407,31 @@ window.TIMETABLE = (function () {
     };
   }
 
-  // ===== Stage 6 Builder (Relaxed 3-Station Scenic Single-Track CTC with Depot Shunting) =====
-  // clockScale = 10 (1 real sec = 10 timetable sec -> super cozy pace!)
-  // options: startFromDepot ('ST1' | 'KT3'), endInDepot ('ST1' | 'KT3'), freightWaitAtShirakaba, isPassAll
-  function makeStage6Train(startSec, cfg) {
-    const spd = (cfg.type === '特急' ? 1.2 : cfg.type === '高速貨物' ? 1.1 : cfg.type === '貨物' ? 0.78 : 0.85);
+  // ===== Shared 3-Station Aoba Corridor Builder (Stage 6: あおば渓谷線 / Stage 7: あおば本線) =====
+  const AOBA_CORRIDOR_STATIONS = {
+    R: [
+      { st: 'sakura', name: '桜町', app: 'AT1', home: '1R', inT: '11T', outT: '12T', next: 'BT1', dwellKey: 'd0', defaultDwell: 2 },
+      { st: 'shira', name: '白樺', app: 'BT1', home: '21R', inT: '21T', outT: '22T', next: 'BT2', dwellKey: 'd1', defaultDwell: 2.5 },
+      { st: 'kaede', name: '楓川', app: 'BT2', home: '31R', inT: '31T', outT: '32T', next: 'AT2', dwellKey: 'd2', defaultDwell: 2 }
+    ],
+    L: [
+      { st: 'kaede', name: '楓川', app: 'AT2', home: '32L', inT: '32T', outT: '31T', next: 'BT2', dwellKey: 'd0', defaultDwell: 2 },
+      { st: 'shira', name: '白樺', app: 'BT2', home: '22L', inT: '22T', outT: '21T', next: 'BT1', dwellKey: 'd1', defaultDwell: 2.5 },
+      { st: 'sakura', name: '桜町', app: 'BT1', home: '2L', inT: '12T', outT: '11T', next: 'AT1', dwellKey: 'd2', defaultDwell: 2 }
+    ]
+  };
+
+  function makeAobaCorridorTrain(startSec, cfg, opts) {
+    const spd = opts.speedFor(cfg.type);
     const isDown = cfg.dir === 'R';
     const spawnTime = startSec + min(cfg.spawnMin);
     const isPassAll = !!cfg.isPassAll;
+    const stickExtra = opts.stickExtraFor ? opts.stickExtraFor(cfg, isPassAll) : 0;
     const legs = [];
-
-    // Helper for station legs in order of travel
-    const stNames = isDown ? ['桜町', '白樺', '楓川'] : ['楓川', '白樺', '桜町'];
     let tCursor = spawnTime;
 
-    // Optional depot pull-out leg (桜町車庫 ST1 -> 桜2番 S2T, or 楓川留置 KT3 -> 楓2番 K2T)
-    if (cfg.startFromDepot) {
+    // Optional depot pull-out leg (Stage 6: 桜町車庫 ST1 -> S2T, or 楓川留置 KT3 -> K2T)
+    if (opts.allowDepot && cfg.startFromDepot) {
       const depot = cfg.startFromDepot;
       const pulloutTime = spawnTime;
       const directTrack = depot === 'ST1' ? 'S2T' : 'K2T';
@@ -478,140 +458,96 @@ window.TIMETABLE = (function () {
       tCursor = pulloutTime + 120;
     }
 
-    // Build 3 station legs (桜町 / 白樺 / 楓川)
-    const downSpecs = [
-      { st: 'sakura', name: '桜町', app: 'AT1', home: '1R', inT: '11T', outT: '12T', next: 'BT1', dwellMin: cfg.d0 ?? 2 },
-      { st: 'shira', name: '白樺', app: 'BT1', home: '21R', inT: '21T', outT: '22T', next: 'BT2', dwellMin: cfg.d1 ?? 2.5 },
-      { st: 'kaede', name: '楓川', app: 'BT2', home: '31R', inT: '31T', outT: cfg.endInDepot === 'KT3' ? '34T' : '32T', next: cfg.endInDepot === 'KT3' ? 'KT3' : 'AT2', dwellMin: cfg.d2 ?? 2 }
-    ];
-    const upSpecs = [
-      { st: 'kaede', name: '楓川', app: 'AT2', home: '32L', inT: '32T', outT: '31T', next: 'BT2', dwellMin: cfg.d0 ?? 2 },
-      { st: 'shira', name: '白樺', app: 'BT2', home: '22L', inT: '22T', outT: '21T', next: 'BT1', dwellMin: cfg.d1 ?? 2.5 },
-      { st: 'sakura', name: '桜町', app: 'BT1', home: '2L', inT: '12T', outT: cfg.endInDepot === 'ST1' ? '13T' : '11T', next: cfg.endInDepot === 'ST1' ? 'ST1' : 'AT1', dwellMin: cfg.d2 ?? 2 }
-    ];
-    const specs = isDown ? downSpecs : upSpecs;
-
+    const specs = AOBA_CORRIDOR_STATIONS[isDown ? 'R' : 'L'];
     specs.forEach((sp, idx) => {
-      const isDirectFromDepot = (idx === 0 && !!cfg.startFromDepot);
-      const arr = isDirectFromDepot ? tCursor : tCursor + Math.round((idx === 0 ? 180 : 320) / spd);
+      const isDirectFromDepot = !!(opts.allowDepot && idx === 0 && cfg.startFromDepot);
+      const transit = idx === 0 ? Math.round(180 / spd) : Math.round(320 / spd) + stickExtra;
+      const arr = isDirectFromDepot ? tCursor : tCursor + transit;
       const isPass = isPassAll;
-      const dwell = isPass ? 0 : min(sp.dwellMin);
+      const dwell = isPass ? 0 : min(cfg[sp.dwellKey] ?? sp.defaultDwell);
       const dep = isPass ? arr + Math.round(45 / spd) : arr + dwell;
       tCursor = dep;
 
-      legs.push({
+      let outT = sp.outT;
+      let next = sp.next;
+      if (opts.allowDepot && idx === specs.length - 1) {
+        if (isDown && cfg.endInDepot === 'KT3') { outT = '34T'; next = 'KT3'; }
+        if (!isDown && cfg.endInDepot === 'ST1') { outT = '13T'; next = 'ST1'; }
+      }
+
+      const leg = {
         station: sp.st,
         stationName: sp.name,
-        dir: isDown ? 'R' : 'L',
-        enterDirectTrack: isDirectFromDepot,
-        directTrack: isDirectFromDepot ? (cfg.startFromDepot === 'ST1' ? 'S2T' : 'K2T') : null,
-        approachTrack: sp.app,
-        homeSignal: sp.home,
-        enterThroat: sp.inT,
-        exitThroat: sp.outT,
-        nextBlock: sp.next,
-        expectedNextBlock: sp.next,
-        arrTime: arr,
-        depTime: dep,
-        dwell,
-        minDwell: isPass ? 0 : Math.min(dwell, 45),
-        isPass,
-        trackRule: (sp.st === 'shira' && cfg.type === '貨物') ? 'freight' : 'platform'
-      });
+        dir: isDown ? 'R' : 'L'
+      };
+      if (opts.allowDepot) {
+        leg.enterDirectTrack = isDirectFromDepot;
+        leg.directTrack = isDirectFromDepot ? (cfg.startFromDepot === 'ST1' ? 'S2T' : 'K2T') : null;
+      }
+      leg.approachTrack = sp.app;
+      leg.homeSignal = sp.home;
+      leg.enterThroat = sp.inT;
+      leg.exitThroat = outT;
+      leg.nextBlock = next;
+      leg.expectedNextBlock = next;
+      leg.arrTime = arr;
+      leg.depTime = dep;
+      leg.dwell = dwell;
+      leg.minDwell = isPass ? 0 : Math.min(dwell, 45);
+      leg.isPass = isPass;
+      leg.trackRule = (sp.st === 'shira' && cfg.type === '貨物') ? 'freight' : 'platform';
+      legs.push(leg);
     });
-
-    const firstDep = legs[cfg.startFromDepot ? 1 : 0].depTime;
-    const lastDep = legs[legs.length - 1].depTime;
-    const hintParts = [];
-    if (cfg.startFromDepot) hintParts.push(cfg.startFromDepot === 'ST1' ? '桜車庫出' : '楓留置出');
-    if (cfg.type === '貨物') hintParts.push('白樺:貨物待避');
-    if (isPassAll) hintParts.push('3駅通過');
-    if (cfg.endInDepot) hintParts.push(cfg.endInDepot === 'ST1' ? '桜2→車庫入' : '楓2→留置入');
 
     return {
       id: cfg.id,
       type: cfg.type,
       typeClass: cfg.typeClass || typeClassFor(cfg.type),
       dir: isDown ? 'R' : 'L',
-      spawnTime: cfg.startFromDepot ? startSec : spawnTime,
+      spawnTime: (opts.allowDepot && cfg.startFromDepot) ? startSec : spawnTime,
       speedMult: spd,
-      trackHint: cfg.trackHint || (hintParts.length ? hintParts.join(' / ') : '各駅 1・2番'),
-      col4Text: cfg.startFromDepot ? `出庫 ${formatHHMM(spawnTime)}` : (isPassAll ? `通過 ${formatHHMM(firstDep)}` : formatHHMM(firstDep)),
-      col5Text: cfg.endInDepot ? `入庫 ${formatHHMM(lastDep)}` : formatHHMM(lastDep),
+      trackHint: cfg.trackHint || opts.defaultHint(cfg, isPassAll),
       legs
     };
   }
 
+  // ===== Stage 6 Builder (Relaxed 3-Station Scenic Single-Track CTC with Depot Shunting) =====
+  // clockScale = 10 (1 real sec = 10 timetable sec -> super cozy pace!)
+  // options: startFromDepot ('ST1' | 'KT3'), endInDepot ('ST1' | 'KT3'), freightWaitAtShirakaba, isPassAll
+  const STAGE6_OPTS = {
+    allowDepot: true,
+    speedFor: (type) => (type === '特急' ? 1.2 : type === '高速貨物' ? 1.1 : type === '貨物' ? 0.78 : 0.85),
+    defaultHint: (cfg, isPassAll) => {
+      const hintParts = [];
+      if (cfg.startFromDepot) hintParts.push(cfg.startFromDepot === 'ST1' ? '桜車庫出' : '楓留置出');
+      if (cfg.type === '貨物') hintParts.push('白樺:貨物待避');
+      if (isPassAll) hintParts.push('3駅通過');
+      if (cfg.endInDepot) hintParts.push(cfg.endInDepot === 'ST1' ? '桜2→車庫入' : '楓2→留置入');
+      return hintParts.length ? hintParts.join(' / ') : '各駅 1・2番';
+    }
+  };
+
+  function makeStage6Train(startSec, cfg) {
+    return makeAobaCorridorTrain(startSec, cfg, STAGE6_OPTS);
+  }
+
   // ===== Stage 7 Builder (Single-Track 5-Station CTC: 3 Crossing + 2 Stick Stations) =====
   // 桜町(交換) — 森の里(棒線/BT1) — 白樺(交換+貨物) — 渓谷口(棒線/BT2) — 楓川(交換)
+  const STAGE7_OPTS = {
+    allowDepot: false,
+    speedFor: (type) => (type === '特急' ? 1.25 : type === '高速貨物' ? 1.12 : type === '貨物' ? 0.78 : 0.90),
+    stickExtraFor: (cfg, isPassAll) => ((!isPassAll && cfg.type === '普通') ? 35 : 0), // +3.5 play-sec = 35 timetable-sec per stick station
+    defaultHint: (cfg, isPassAll) => (
+      isPassAll
+        ? '5駅全通過（1番線）'
+        : cfg.type === '貨物'
+          ? '白樺:貨物側線待避'
+          : '各駅停車（棒線2駅停車）'
+    )
+  };
+
   function makeStage7Train(startSec, cfg) {
-    const spd = (cfg.type === '特急' ? 1.25 : cfg.type === '高速貨物' ? 1.12 : cfg.type === '貨物' ? 0.78 : 0.90);
-    const isDown = cfg.dir === 'R';
-    const spawnTime = startSec + min(cfg.spawnMin);
-    const isPassAll = !!cfg.isPassAll;
-    const stopsAtStick = (!isPassAll && cfg.type === '普通');
-    const stickExtra = stopsAtStick ? 35 : 0; // +3.5 play-sec = 35 timetable-sec per stick station
-    let tCursor = spawnTime;
-
-    const downSpecs = [
-      { st: 'sakura', name: '桜町', app: 'AT1', home: '1R', inT: '11T', outT: '12T', next: 'BT1', dwellMin: cfg.d0 ?? 2 },
-      { st: 'shira', name: '白樺', app: 'BT1', home: '21R', inT: '21T', outT: '22T', next: 'BT2', dwellMin: cfg.d1 ?? 2.5 },
-      { st: 'kaede', name: '楓川', app: 'BT2', home: '31R', inT: '31T', outT: '32T', next: 'AT2', dwellMin: cfg.d2 ?? 2 }
-    ];
-    const upSpecs = [
-      { st: 'kaede', name: '楓川', app: 'AT2', home: '32L', inT: '32T', outT: '31T', next: 'BT2', dwellMin: cfg.d0 ?? 2 },
-      { st: 'shira', name: '白樺', app: 'BT2', home: '22L', inT: '22T', outT: '21T', next: 'BT1', dwellMin: cfg.d1 ?? 2.5 },
-      { st: 'sakura', name: '桜町', app: 'BT1', home: '2L', inT: '12T', outT: '11T', next: 'AT1', dwellMin: cfg.d2 ?? 2 }
-    ];
-    const specs = isDown ? downSpecs : upSpecs;
-
-    const legs = specs.map((sp, idx) => {
-      const transit = idx === 0 ? Math.round(180 / spd) : Math.round(320 / spd) + stickExtra;
-      const arr = tCursor + transit;
-      const isPass = isPassAll;
-      const dwell = isPass ? 0 : min(sp.dwellMin);
-      const dep = isPass ? arr + Math.round(45 / spd) : arr + dwell;
-      tCursor = dep;
-
-      return {
-        station: sp.st,
-        stationName: sp.name,
-        dir: isDown ? 'R' : 'L',
-        approachTrack: sp.app,
-        homeSignal: sp.home,
-        enterThroat: sp.inT,
-        exitThroat: sp.outT,
-        nextBlock: sp.next,
-        expectedNextBlock: sp.next,
-        arrTime: arr,
-        depTime: dep,
-        dwell,
-        minDwell: isPass ? 0 : Math.min(dwell, 45),
-        isPass,
-        trackRule: (sp.st === 'shira' && cfg.type === '貨物') ? 'freight' : 'platform'
-      };
-    });
-
-    const sakuraLeg = legs.find((l) => l.station === 'sakura');
-    const kaedeLeg = legs.find((l) => l.station === 'kaede');
-    const defaultHint = isPassAll
-      ? '5駅全通過（1番線）'
-      : cfg.type === '貨物'
-        ? '白樺:貨物側線待避'
-        : '各駅停車（棒線2駅停車）';
-
-    return {
-      id: cfg.id,
-      type: cfg.type,
-      typeClass: cfg.typeClass || typeClassFor(cfg.type),
-      dir: isDown ? 'R' : 'L',
-      spawnTime,
-      speedMult: spd,
-      trackHint: cfg.trackHint || defaultHint,
-      col4Text: sakuraLeg.isPass ? `通過 ${formatHHMM(sakuraLeg.depTime)}` : formatHHMM(sakuraLeg.depTime),
-      col5Text: kaedeLeg.isPass ? `通過 ${formatHHMM(kaedeLeg.depTime)}` : formatHHMM(kaedeLeg.depTime),
-      legs
-    };
+    return makeAobaCorridorTrain(startSec, cfg, STAGE7_OPTS);
   }
 
   // ===== Per-Stage Builders & Shift Assembly =====
