@@ -317,7 +317,7 @@ window.Interlocking = (function () {
       }
 
       for (const active of Object.values(this.activeRoutes)) {
-        if (active.route.throatTrack === to.track) {
+        if (active.route.throatTrack === to.track || (active.route.lockedTracks && active.route.lockedTracks.includes(to.track))) {
           return {
             ok: false,
             reason: `【転てつ器進路鎖錠】開通中の進路（${active.route.name}）により鎖錠中のため、${to.name}は単独転換できません。`,
