@@ -270,6 +270,13 @@ html, body {
   animation: pulse-red 1s infinite;
 }
 
+.btn-calling-on.active {
+  background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%);
+  border-color: #7dd3fc;
+  color: #fff;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.55);
+}
+
 .score-cluster {
   position: relative;
   display: flex;
@@ -359,6 +366,33 @@ html, body {
 .panel-section.cancel-mode-active {
   border-color: #ef4444;
   box-shadow: 0 0 24px rgba(239, 68, 68, 0.5), inset 0 0 14px rgba(239, 68, 68, 0.25);
+}
+
+.panel-section.calling-on-active {
+  border-color: #38bdf8;
+  box-shadow: 0 0 22px rgba(56, 189, 248, 0.45), inset 0 0 12px rgba(56, 189, 248, 0.2);
+}
+
+.calling-on-banner {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  background: rgba(3, 105, 161, 0.94);
+  border: 1.5px solid #7dd3fc;
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 4px 14px;
+  border-radius: 999px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.calling-on-banner[hidden] {
+  display: none;
 }
 
 .cancel-mode-banner {

@@ -30,6 +30,7 @@ function loadAppContext() {
       lockedError() {},
       approach() {},
       autoUnlock() {},
+      couple() {},
       shiftComplete() {}
     }
   };
@@ -154,6 +155,7 @@ function chooseHomeRoute(il, tr, leg) {
     if (leg.trackRule === 'yard_depot') return r.destTrack === 'ST1' ? 10 : -10;
     if (leg.trackRule === 'yard_freight') return r.destTrack === 'FT1' ? 10 : -10;
     if (leg.turnback && leg.turnback.requiredTrack) return r.destTrack === leg.turnback.requiredTrack ? 10 : 0;
+    if (leg.coupleWait && leg.coupleWait.requiredTrack) return r.destTrack === leg.coupleWait.requiredTrack ? 10 : 0;
     if (leg.trackRule === 'turnback2') return r.destTrack === '2T' ? 10 : 0;
     if (leg.trackRule === 'turnback3') return r.destTrack === '3T' ? 10 : 0;
     if (leg.trackRule === 'freight' || leg.trackRule === 'freight5' || leg.trackRule === 'freight6') {
@@ -211,8 +213,20 @@ for (const stageId of STAGES.ORDER) {
         const leg = sim.getCurrentLeg(tr);
         if ((tr.state === 'approaching' && tr.progress >= 0.4 && !leg.isShuntReverse) || tr.state === 'held_home') {
           if (leg.homeSignal && !il.getActiveRouteForSignal(leg.homeSignal)) {
-            const route = chooseHomeRoute(il, tr, leg);
-            if (route) il.setRoute(route.id);
+            if (leg.coupleJoin) {
+              // Coupling joiner: wait until target is stopped & waitingCouple, then route via calling-on signal!
+              const target = sim.trains.find((t) => t.waitingCouple && t.state === 'stopped');
+              if (target && sim.canCallingOnDest(target.assignedTrack)) {
+                const cRoute = STATION.getRoutesForSignal(leg.homeSignal).find((r) => r.destTrack === target.assignedTrack);
+                if (cRoute) {
+                  const opts = { callingOn: true, allowOccupiedDest: target.assignedTrack };
+                  if (il.checkRoute(cRoute.id, opts).ok) il.setRoute(cRoute.id, opts);
+                }
+              }
+            } else {
+              const route = chooseHomeRoute(il, tr, leg);
+              if (route) il.setRoute(route.id);
+            }
           }
         } else if (tr.state === 'ready_depart' || (tr.state === 'entering_track' && leg.isPass && tr.progress >= 0.3)) {
           const depSig = STATION.getDepartureSignalFor(tr.assignedTrack, tr.dir);
@@ -388,6 +402,104 @@ console.log('\n=== 5. 全ステージ幾何学的平面交差・同時開通禁�
   }
   if (crossingErrors === 0) {
     console.log('  PASS: 全7ステージで平面交差・対向進路の同時開通漏れ 0件を確認');
+  }
+}
+
+console.log('\n=== 6. 誘導信号＆連結（併合・機関車連結）テスト ===');
+{
+  // 6a. Normal routing into occupied track is STILL rejected; calling-on allows ONLY designated track and shows 'C'
+  STATION.setStage('stage4');
+  const il = new Interlocking();
+  il.reset();
+  il.setOccupancy({ '4T': ['1202M'] });
+  if (il.setRoute('12L-4T').ok) {
+    failures.push('[coupling] 通常操作で在線中の4Tへ開通してしまいました');
+  }
+  const cRes = il.setRoute('12L-4T', { callingOn: true, allowOccupiedDest: '4T' });
+  if (!cRes.ok || il.signals['12L'] !== 'C') {
+    failures.push(`[coupling] 誘導信号での12L-4T開通または現示Cに失敗: ${JSON.stringify(cRes)} sig=${il.signals['12L']}`);
+  }
+
+  // 6b. Stage 4 noon end-to-end coupling (1202M + 704M -> 1202M(併合))
+  const sim4 = new Simulation(il, {});
+  sim4.reset('noon', 'stage4');
+  sim4.speed = 4;
+  let coupled4 = false;
+  for (let s = 0; s < 600 && !sim4.finished; s++) {
+    for (const tr of sim4.trains) {
+      if (tr.state === 'scheduled' || tr.state === 'completed') continue;
+      const leg = sim4.getCurrentLeg(tr);
+      if ((tr.state === 'approaching' && tr.progress >= 0.4) || tr.state === 'held_home') {
+        if (leg.homeSignal && !il.getActiveRouteForSignal(leg.homeSignal)) {
+          if (leg.coupleJoin) {
+            const target = sim4.trains.find((t) => t.waitingCouple && t.state === 'stopped');
+            if (target && sim4.canCallingOnDest(target.assignedTrack)) {
+              const r = STATION.getRoutesForSignal(leg.homeSignal).find((x) => x.destTrack === target.assignedTrack);
+              if (r && il.checkRoute(r.id, { callingOn: true, allowOccupiedDest: target.assignedTrack }).ok) {
+                il.setRoute(r.id, { callingOn: true, allowOccupiedDest: target.assignedTrack });
+              }
+            }
+          } else {
+            const r = chooseHomeRoute(il, tr, leg);
+            if (r) il.setRoute(r.id);
+          }
+        }
+      } else if (tr.state === 'ready_depart' || (tr.state === 'entering_track' && leg.isPass && tr.progress >= 0.3)) {
+        const depSig = STATION.getDepartureSignalFor(tr.assignedTrack, tr.dir);
+        if (depSig && !il.getActiveRouteForSignal(depSig.id)) {
+          const r = chooseDepRoute(il, tr, leg);
+          if (r) il.setRoute(r.id);
+        }
+      }
+    }
+    sim4.step(0.25);
+    if (sim4.trains.some((t) => t.id === '1202M(併合)')) coupled4 = true;
+  }
+  if (!coupled4 || !sim4.finished) {
+    failures.push(`[coupling] Stage 4 昼勤務の併合連結(1202M+704M)または完走に失敗: coupled=${coupled4}, finished=${sim4.finished}`);
+  } else {
+    console.log('  PASS: Stage 4 昼勤務 本線＋支線併合連結（1202M + 704M → 1202M(併合)）を確認');
+  }
+
+  // 6c. Stage 5 night end-to-end locomotive coupling (5081レ + 単1972レ -> 5081レ(重連))
+  const sim5 = new Simulation(il, {});
+  sim5.reset('night', 'stage5');
+  sim5.speed = 4;
+  let coupled5 = false;
+  for (let s = 0; s < 700 && !sim5.finished; s++) {
+    for (const tr of sim5.trains) {
+      if (tr.state === 'scheduled' || tr.state === 'completed') continue;
+      const leg = sim5.getCurrentLeg(tr);
+      if ((tr.state === 'approaching' && tr.progress >= 0.4 && !leg.isShuntReverse) || tr.state === 'held_home') {
+        if (leg.homeSignal && !il.getActiveRouteForSignal(leg.homeSignal)) {
+          if (leg.coupleJoin) {
+            const target = sim5.trains.find((t) => t.waitingCouple && t.state === 'stopped');
+            if (target && sim5.canCallingOnDest(target.assignedTrack)) {
+              const r = STATION.getRoutesForSignal(leg.homeSignal).find((x) => x.destTrack === target.assignedTrack);
+              if (r && il.checkRoute(r.id, { callingOn: true, allowOccupiedDest: target.assignedTrack }).ok) {
+                il.setRoute(r.id, { callingOn: true, allowOccupiedDest: target.assignedTrack });
+              }
+            }
+          } else {
+            const r = chooseHomeRoute(il, tr, leg);
+            if (r) il.setRoute(r.id);
+          }
+        }
+      } else if (tr.state === 'ready_depart' || (tr.state === 'entering_track' && leg.isPass && tr.progress >= 0.3)) {
+        const depSig = STATION.getDepartureSignalFor(tr.assignedTrack, tr.dir);
+        if (depSig && !il.getActiveRouteForSignal(depSig.id)) {
+          const r = chooseDepRoute(il, tr, leg);
+          if (r) il.setRoute(r.id);
+        }
+      }
+    }
+    sim5.step(0.25);
+    if (sim5.trains.some((t) => t.id === '5081レ(重連)')) coupled5 = true;
+  }
+  if (!coupled5 || !sim5.finished) {
+    failures.push(`[coupling] Stage 5 夜勤務の機関車連結(5081レ+単1972レ)または完走に失敗: coupled=${coupled5}, finished=${sim5.finished}`);
+  } else {
+    console.log('  PASS: Stage 5 夜勤務 貨物＋単機連結（5081レ + 単1972レ → 5081レ(重連)）を確認');
   }
 }
 

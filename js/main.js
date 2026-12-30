@@ -9,6 +9,7 @@
     selectedSignal: null,
     hoverSignal: null,
     cancelMode: false,
+    callingOnMode: false,
     turnoutAnim: {},
     routeClearingUntil: {},
     ttDockMode: 'normal', // 'normal' | 'min' | 'max'
@@ -40,11 +41,13 @@
     startBtnStages: document.getElementById('start-btn-stages'),
     startBtnHelp: document.getElementById('start-btn-help'),
     startStageGrid: document.getElementById('start-stage-grid'),
+    btnCallingOn: document.getElementById('btn-calling-on'),
     btnCancelMode: document.getElementById('btn-cancel-mode'),
     appShell: document.querySelector('.app-shell'),
     panelSection: document.querySelector('.panel-section'),
     boardContainer: document.getElementById('board-container'),
     cancelModeBanner: document.getElementById('cancel-mode-banner'),
+    callingOnBanner: document.getElementById('calling-on-banner'),
     btnToggleLevers: document.getElementById('btn-toggle-levers'),
     leverDesk: document.getElementById('lever-desk'),
     lampDown: document.getElementById('lamp-approach-down'),
@@ -436,23 +439,33 @@
 
     if (targetRoute) {
       const route = targetRoute;
+      const isCallingOn = uiState.callingOnMode;
+      const opts = isCallingOn ? { callingOn: true, allowOccupiedDest: route.destTrack } : {};
+      if (isCallingOn && !sim.canCallingOnDest(route.destTrack)) {
+        SOUND.lockedError();
+        sim.recordLockError();
+        triggerKnobShake(signalLeverNodes[lvr.id]?.unit);
+        setStatusMessage('error', '誘導信号不可', `【誘導対象なし】${route.destTrack}に連結待ち列車が停車していないため、誘導信号は現示できません。`);
+        return;
+      }
       const prevTurnouts = { ...interlocking.turnouts };
-      const result = interlocking.setRoute(route.id);
+      const result = interlocking.setRoute(route.id, opts);
       if (result.ok) {
         SOUND.knobTurn();
-        const aspectLabel = result.aspect === 'G' ? '進行（青）' : result.aspect === 'Y' ? '注意（黄）' : '入換進行（白）';
+        const aspectLabel = result.aspect === 'C' ? '誘導進行（連結進入）' : result.aspect === 'G' ? '進行（青）' : result.aspect === 'Y' ? '注意（黄）' : '入換進行（白）';
         const moved = recordTurnoutTransitions(prevTurnouts, route.id, () => {
           if (interlocking.activeRoutes[route.id] && dom.msgTag.textContent === '転てつ器転換中') {
-            setStatusMessage('ok', '信号反位', `${sigId}てこ反位・進路「${route.name}」が開通しました（${sigId} ${aspectLabel}）。`);
+            setStatusMessage('ok', isCallingOn ? '誘導信号現示' : '信号反位', `${sigId}てこ反位・進路「${route.name}」が開通しました（${sigId} ${aspectLabel}）。`);
           }
         });
         uiState.selectedSignal = null;
+        if (isCallingOn) setCallingOnMode(false);
         if (moved.length > 0) {
           setStatusMessage('ok', '転てつ器転換中', `${sigId}てこ反位：転てつ器（${moved.map((id) => `${id}号`).join('・')}）転換中… 鎖錠完了後に${aspectLabel}になります。`);
         } else {
-          setStatusMessage('ok', '信号反位', `${sigId}てこを反位にし、構成済み進路「${route.name}」が開通しました（${sigId} ${aspectLabel}）。`);
+          setStatusMessage('ok', isCallingOn ? '誘導信号現示' : '信号反位', `${sigId}てこを反位にし、${isCallingOn ? '誘導進路' : '構成済み進路'}「${route.name}」が開通しました（${sigId} ${aspectLabel}）。`);
         }
-        addLog(TIMETABLE.formatClock(sim.simTime), 'ok', `【てこ反位】${sigId}を反位にし、${route.name}を開通（${sigId} ${aspectLabel}）。`);
+        addLog(TIMETABLE.formatClock(sim.simTime), 'ok', `【${isCallingOn ? '誘導てこ反位' : 'てこ反位'}】${sigId}を反位にし、${route.name}を開通（${sigId} ${aspectLabel}）。`);
       } else {
         SOUND.lockedError();
         sim.recordLockError();
@@ -631,9 +644,21 @@
     }
 
     const prevTurnouts = { ...interlocking.turnouts };
-    const result = interlocking.setRoute(route.id);
+    let routeOpts = null;
+    if (uiState.callingOnMode) {
+      if (!sim.canCallingOnDest(route.destTrack)) {
+        SOUND.lockedError();
+        sim.recordLockError();
+        const dName = STATION.TRACKS[route.destTrack] ? STATION.TRACKS[route.destTrack].shortName : route.destTrack;
+        setStatusMessage('error', '誘導不可', `【誘導条件不成立】${dName}に連結待ちの停車列車がいないため、誘導信号は現示できません。`);
+        return;
+      }
+      routeOpts = { callingOn: true, allowOccupiedDest: route.destTrack };
+    }
+    const result = interlocking.setRoute(route.id, routeOpts);
     if (result.ok) {
-      const aspectLabel = result.aspect === 'G' ? '進行（青）' : result.aspect === 'Y' ? '注意（黄）' : '入換進行（白）';
+      if (uiState.callingOnMode) setCallingOnMode(false);
+      const aspectLabel = result.aspect === 'C' ? '誘導現示（低速連結）' : result.aspect === 'G' ? '進行（青）' : result.aspect === 'Y' ? '注意（黄）' : '入換進行（白）';
       const moved = recordTurnoutTransitions(prevTurnouts, route.id, () => {
         if (interlocking.activeRoutes[route.id] && dom.msgTag.textContent === '転てつ器転換中') {
           setStatusMessage('ok', '進路開通', `進路「${route.name}」が開通しました。白線点灯・${route.signal} ${aspectLabel}。`);
@@ -742,12 +767,18 @@
       case 'entering_throat':
       case 'entering_track': {
         const tObj = STATION.TRACKS[tr.assignedTrack];
+        if (tr.isCallingOnEntry) {
+          return { text: `${tObj.shortName} 誘導低速進入（連結）`, cls: 'st-entering' };
+        }
         if (leg.terminateInTrack) {
           return { text: `${tObj.shortName} 入庫進入中`, cls: 'st-entering' };
         }
         return { text: `${tObj.shortName} 進入中`, cls: 'st-entering' };
       }
       case 'stopped': {
+        if (tr.waitingCouple && leg.coupleWait) {
+          return { text: `${STATION.TRACKS[tr.assignedTrack].shortName} 連結待ち（${leg.coupleWait.partnerId}を⚡誘導信号で進入）`, cls: 'st-ready' };
+        }
         const targetDep = typeof leg.effectiveDepTime === 'number' ? leg.effectiveDepTime : leg.depTime;
         const rem = Math.max(0, Math.ceil(targetDep - sim.simTime));
         if (tr.turnbackActive) {
@@ -793,6 +824,7 @@
         return { text: tr.legIndex < tr.legs.length - 1 ? '駅間へ発車中' : '区間進出中', cls: 'st-departing' };
       }
       case 'completed': {
+        if (tr.coupledInto) return { text: `連結完了 (→${tr.coupledInto})`, cls: 'st-done' };
         const limit = (sim.clockScale || 15) === 1 ? 15 : 60;
         return { text: tr.delaySec > limit ? `完了 (+${TIMETABLE.formatWait(tr.delaySec)})` : '定時完了', cls: 'st-done' };
       }
@@ -1065,6 +1097,7 @@
     uiState.turnoutAnim = {};
     uiState.routeClearingUntil = {};
     setCancelMode(false);
+    setCallingOnMode(false);
     applyStageChrome();
     renderer.rebuildBoard();
     buildLeverDesk();
@@ -1253,9 +1286,32 @@
     });
   });
 
+  function setCallingOnMode(active) {
+    uiState.callingOnMode = !!active;
+    if (uiState.callingOnMode) {
+      setCancelMode(false);
+      setStatusMessage('info', '誘導信号', '連結待ち列車が停車中の番線へ始点→終点ボタンを押すと、誘導現示で低速連結進入できます。');
+    }
+    if (dom.btnCallingOn) {
+      dom.btnCallingOn.classList.toggle('active', uiState.callingOnMode);
+      dom.btnCallingOn.textContent = uiState.callingOnMode ? '⚡ 誘導中' : '⚡ 誘導信号';
+    }
+    if (dom.panelSection) dom.panelSection.classList.toggle('calling-on-active', uiState.callingOnMode);
+    if (dom.callingOnBanner) dom.callingOnBanner.hidden = !uiState.callingOnMode;
+  }
+
+  if (dom.btnCallingOn) {
+    dom.btnCallingOn.addEventListener('click', () => {
+      if (guardPausedHardMode()) return;
+      SOUND.click();
+      setCallingOnMode(!uiState.callingOnMode);
+    });
+  }
+
   dom.btnCancelMode.addEventListener('click', () => {
     if (guardPausedHardMode()) return;
     SOUND.click();
+    if (!uiState.cancelMode) setCallingOnMode(false);
     setCancelMode(!uiState.cancelMode);
   });
 
@@ -1404,6 +1460,7 @@
     if (e.key === 'Escape') {
       uiState.selectedSignal = null;
       setCancelMode(false);
+      setCallingOnMode(false);
       dom.modalHelp.hidden = true;
       dom.modalShift.hidden = true;
       setStatusMessage('info', '待機', '選択を解除しました。');

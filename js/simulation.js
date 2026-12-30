@@ -50,6 +50,9 @@ window.Simulation = (function () {
           stickStoppedTracks: {},
           stickStopTimer: null,
           stickStationName: null,
+          waitingCouple: false,
+          coupledInto: null,
+          isCallingOnEntry: false,
           wasHeldAtHome: false,
           delaySec: 0,
           wrongTrack: false,
@@ -143,6 +146,19 @@ window.Simulation = (function () {
 
     getCurrentLeg(tr) {
       return tr.legs[tr.legIndex] || tr.legs[tr.legs.length - 1];
+    }
+
+    // Returns true ONLY when a stopped train is waiting to couple on destTrack (and no other train is already entering it)
+    canCallingOnDest(destTrack) {
+      if (!destTrack) return false;
+      const hasWaiting = this.trains.some(
+        (t) => t.state === 'stopped' && t.waitingCouple && t.assignedTrack === destTrack
+      );
+      if (!hasWaiting) return false;
+      const alreadyEntering = this.trains.some(
+        (t) => (t.state === 'entering_throat' || t.state === 'entering_track') && t.assignedTrack === destTrack
+      );
+      return !alreadyEntering;
     }
 
     getApproachStates() {
@@ -382,7 +398,8 @@ window.Simulation = (function () {
 
       if (tr.state === 'entering_track') {
         const prev = tr.progress;
-        tr.progress += (dt / (leg.isPass ? 4.8 : 6.5)) * tr.speedMult;
+        const entrySpeed = tr.isCallingOnEntry ? 0.55 : tr.speedMult;
+        tr.progress += (dt / (leg.isPass ? 4.8 : 6.5)) * entrySpeed;
 
         // Auto-unlock home route once train clears throat
         if (prev < 0.16 && tr.progress >= 0.16 && tr.homeRouteId) {
@@ -392,6 +409,24 @@ window.Simulation = (function () {
             this.emitLog('info', `【自動解錠】${tr.id}の進入完了により、進路「${released.name}」が自動解錠されました。`);
           }
           tr.homeRouteId = null;
+        }
+
+        // Coupling (連結・併合): joining train reaches the waiting partner on the same track
+        if (leg.coupleJoin) {
+          const target = this.trains.find(
+            (t) => t.id !== tr.id && t.state === 'stopped' && t.waitingCouple && t.assignedTrack === tr.assignedTrack
+          );
+          if (target) {
+            if (tr.progress >= 0.55) {
+              if (tr.homeRouteId) {
+                this.interlocking.releaseRoute(tr.homeRouteId);
+                tr.homeRouteId = null;
+              }
+              this.completeCoupling(tr, target);
+            }
+            this.updateTrainXY(tr);
+            return;
+          }
         }
 
         if (leg.isPass) {
@@ -415,6 +450,25 @@ window.Simulation = (function () {
           if (leg.turnback) {
             this.handleTurnbackArrival(tr, leg);
           }
+          if (leg.coupleWait) {
+            const cw = leg.coupleWait;
+            const allowed = cw.allowedTracks || (cw.requiredTrack ? [cw.requiredTrack] : null);
+            const tObj = STATION.TRACKS[tr.assignedTrack];
+            if (allowed && !allowed.includes(tr.assignedTrack)) {
+              // Wrong track for coupling: avoid soft-lock by cancelling coupling requirement with penalty
+              this.recordScore('wrong_track', '連結番線誤り', -20);
+              this.emitLog('warn', `【連結不可】${tr.id}が${tObj ? tObj.shortName : tr.assignedTrack}に進入したため${cw.partnerId}と連結できず、単独運転に変更します（-20点）。`);
+              const partner = this.trains.find((t) => t.id === cw.partnerId);
+              if (partner) {
+                partner.legs.forEach((pl) => {
+                  if (pl.coupleJoin) pl.coupleJoin = null;
+                });
+              }
+            } else {
+              tr.waitingCouple = true;
+              this.emitLog('info', `【連結待機】${tr.id}が${tObj ? tObj.shortName : tr.assignedTrack}で${cw.partnerId}との連結待ちに入りました（⚡誘導信号で同一番線へ進入）。`);
+            }
+          }
           if (leg.terminateInTrack) {
             // Depot / Yard put-away complete!
             const assignedObj = STATION.TRACKS[tr.assignedTrack];
@@ -434,6 +488,10 @@ window.Simulation = (function () {
       }
 
       if (tr.state === 'stopped') {
+        if (tr.waitingCouple) {
+          this.updateTrainXY(tr);
+          return;
+        }
         const clockScale = this.clockScale || TIMETABLE.CLOCK_SCALE;
         tr.dwellElapsed += dtClock;
         const earlyMargin = clockScale === 1 ? 1 : 15;
@@ -562,8 +620,40 @@ window.Simulation = (function () {
       tr.currentTrack = activeHome.route.throatTrack;
       tr.state = 'entering_throat';
       tr.progress = 0;
+      tr.isCallingOnEntry = !!activeHome.isCallingOn;
       this.interlocking.onTrainPassSignal(activeHome.route.id);
-      this.emitLog('ok', `【進入】${tr.id}が${activeHome.route.signal}進行現示により${STATION.TRACKS[tr.assignedTrack].shortName}へ進入。`);
+      const modeText = activeHome.isCallingOn ? '誘導現示（低速連結進入）' : '進行現示';
+      this.emitLog('ok', `【進入】${tr.id}が${activeHome.route.signal}${modeText}により${STATION.TRACKS[tr.assignedTrack].shortName}へ進入。`);
+    }
+
+    completeCoupling(joiner, target) {
+      const tLeg = this.getCurrentLeg(target);
+      const cw = tLeg.coupleWait || {};
+      const oldTargetId = target.id;
+      const clockScale = this.clockScale || TIMETABLE.CLOCK_SCALE;
+      const prepSec = cw.couplePrepSec ?? (clockScale === 1 ? 6 : 60);
+
+      SOUND.couple();
+      this.recordScore('couple_ok', '連結完了', 80);
+
+      // Mark joining train completed (merged into target consist)
+      joiner.state = 'completed';
+      joiner.currentTrack = null;
+      joiner.coupledInto = cw.mergedId || oldTargetId;
+      joiner.isCallingOnEntry = false;
+      this.stats.completedCount += 1;
+      this.stats.onTimeCount += 1;
+
+      // Upgrade waiting train into combined consist & start brake-test prep
+      target.waitingCouple = false;
+      target.id = cw.mergedId || `${oldTargetId}+${joiner.id}`;
+      if (cw.mergedHint) target.trackHint = cw.mergedHint;
+      target.dwellElapsed = 0;
+      tLeg.minDwell = prepSec;
+      tLeg.effectiveDepTime = Math.max(tLeg.depTime, this.simTime + prepSec);
+
+      const tObj = STATION.TRACKS[target.assignedTrack];
+      this.emitLog('ok', `【連結完了】${joiner.id}が${tObj ? tObj.shortName : ''}の${oldTargetId}と連結し「${target.id}」となりました（+80点）。`);
     }
 
     handleTurnbackArrival(tr, leg) {

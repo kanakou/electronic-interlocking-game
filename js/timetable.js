@@ -285,6 +285,8 @@ window.TIMETABLE = (function () {
         minDwell: isPass ? 0 : Math.min(dwell, 12),
         isPass,
         trackRule: cfg.trackRule || (tb ? 'turnback3' : (cfg.type === '貨物' ? 'freight6' : 'platform')),
+        coupleWait: cfg.coupleWait || null,
+        coupleJoin: cfg.coupleJoin || null,
         turnback: tb ? {
           nextId: tb.nextId,
           nextType: tb.nextType || cfg.type,
@@ -337,7 +339,8 @@ window.TIMETABLE = (function () {
             approachTrack: 'HD1', homeSignal: '14L', enterThroat: '15T', exitThroat: '13T', nextBlock: 'AT1U',
             expectedNextBlock: 'AT1U',
             arrTime: pulloutTime + 22, depTime: depMainTime, dwell: 16, minDwell: 10,
-            isPass: false, trackRule: 'platform'
+            isPass: false, trackRule: 'platform',
+            coupleJoin: cfg.coupleJoin || null
           }
         ]
       };
@@ -356,7 +359,7 @@ window.TIMETABLE = (function () {
         dir: 'R',
         spawnTime,
         speedMult: spd,
-        trackHint: isFreight ? '2/3番→引上→貨物庫入庫' : '2/3番→引上→留置1入庫',
+        trackHint: cfg.trackHint || (isFreight ? '2/3番→引上→貨物庫入庫' : '2/3番→引上→留置1入庫'),
         col4Text: formatClock(arrTime),
         col5Text: `入換 ${formatClock(shuntDepTime)}`,
         legs: [
@@ -366,7 +369,8 @@ window.TIMETABLE = (function () {
             approachTrack: 'AT1D', homeSignal: '1R', enterThroat: '11T', exitThroat: '15T', nextBlock: 'HD1',
             expectedNextBlock: 'HD1',
             arrTime, depTime: shuntDepTime, dwell: cfg.dwellSec ?? 16, minDwell: 10,
-            isPass: false, trackRule: 'platform'
+            isPass: false, trackRule: 'platform',
+            coupleWait: cfg.coupleWait || null
           },
           {
             station: 'shinkawa', stationName: '新川',
@@ -921,11 +925,20 @@ window.TIMETABLE = (function () {
               turnback: { nextId: '705M', nextDir: 'R', minTurnbackSec: 14, requiredTrack: '3T', nextBlock: 'AT3B', exitThroat: '15T' }
             }),
             makeStage4Train(s, { id: '3001M', type: '特急', typeClass: 'express', routeType: 'down_main', spawnSec: 28, isPass: true }),
-            makeStage4Train(s, { id: '1202M', type: '快速', typeClass: 'rapid', routeType: 'up_main', spawnSec: 36, dwellSec: 20 }),
-            makeStage4Train(s, { id: '703M', type: '普通', typeClass: 'local', routeType: 'down_branch', spawnSec: 58, dwellSec: 22 }),
-            makeStage4Train(s, { id: '5082レ', type: '貨物', typeClass: 'freight', routeType: 'up_main', spawnSec: 70, dwellSec: 45 }),
-            makeStage4Train(s, { id: '3002M', type: '特急', typeClass: 'express', routeType: 'up_main', spawnSec: 94, isPass: true }),
-            makeStage4Train(s, { id: '704M', type: '普通', typeClass: 'local', routeType: 'up_branch', spawnSec: 118, dwellSec: 20 })
+            // 本線＋支線の併合連結: 1202M(東本線→4番)が先着連結待ち → 704M(山手支線→⚡誘導信号で4番進入)が併合！
+            makeStage4Train(s, {
+              id: '1202M', type: '快速', typeClass: 'rapid', routeType: 'up_main', spawnSec: 48, dwellSec: 48,
+              trackHint: '4番着・704M連結待',
+              coupleWait: { partnerId: '704M', mergedId: '1202M(併合)', mergedHint: '4番発 → 西本線(併合)', couplePrepSec: 6, requiredTrack: '4T' }
+            }),
+            makeStage4Train(s, {
+              id: '704M', type: '普通', typeClass: 'local', routeType: 'up_branch', spawnSec: 68, dwellSec: 12,
+              trackHint: '⚡誘導→4番(1202M連結)',
+              coupleJoin: { targetId: '1202M' }
+            }),
+            makeStage4Train(s, { id: '703M', type: '普通', typeClass: 'local', routeType: 'down_branch', spawnSec: 96, dwellSec: 22 }),
+            makeStage4Train(s, { id: '5082レ', type: '貨物', typeClass: 'freight', routeType: 'up_main', spawnSec: 108, dwellSec: 42 }),
+            makeStage4Train(s, { id: '3002M', type: '特急', typeClass: 'express', routeType: 'up_main', spawnSec: 124, isPass: true })
           ];
         }
       },
@@ -1088,10 +1101,19 @@ window.TIMETABLE = (function () {
             makeStage5Train(s, { id: '4082レ', type: '貨物', typeClass: 'freight', mode: 'pullout_freight', spawnSec: 8 }),
             makeStage5Train(s, { id: '51レ', type: '高速貨物', typeClass: 'freight', mode: 'main_down', spawnSec: 18, isPass: true }),
             makeStage5Train(s, { id: '50レ', type: '高速貨物', typeClass: 'freight', mode: 'main_up', spawnSec: 34, isPass: true }),
-            makeStage5Train(s, { id: '単1972レ', type: '単機', typeClass: 'light', mode: 'pullout_depot', spawnSec: 40 }),
-            makeStage5Train(s, { id: '5081レ', type: '貨物', typeClass: 'freight', mode: 'putaway_freight', spawnSec: 56, dwellSec: 16 }),
-            makeStage5Train(s, { id: '2053レ', type: '高速貨物', typeClass: 'freight', mode: 'main_down', spawnSec: 76, isPass: true }),
-            makeStage5Train(s, { id: '2054レ', type: '高速貨物', typeClass: 'freight', mode: 'main_up', spawnSec: 94, isPass: true })
+            // 機関車連結入換: 5081レ(2/3番着・連結待)へ、留置1番の単1972レが引上線経由→⚡誘導信号で連結し重連で貨物庫入庫！
+            makeStage5Train(s, {
+              id: '5081レ', type: '貨物', typeClass: 'freight', mode: 'putaway_freight', spawnSec: 34, dwellSec: 36,
+              trackHint: '2/3番着・単機連結待',
+              coupleWait: { partnerId: '単1972レ', mergedId: '5081レ(重連)', mergedHint: '引上→貨物庫入庫(重連)', couplePrepSec: 5, allowedTracks: ['2T', '3T'] }
+            }),
+            makeStage5Train(s, {
+              id: '単1972レ', type: '単機', typeClass: 'light', mode: 'pullout_depot', spawnSec: 42,
+              trackHint: '留置1→引上→⚡誘導で連結',
+              coupleJoin: { targetId: '5081レ' }
+            }),
+            makeStage5Train(s, { id: '2053レ', type: '高速貨物', typeClass: 'freight', mode: 'main_down', spawnSec: 80, isPass: true }),
+            makeStage5Train(s, { id: '2054レ', type: '高速貨物', typeClass: 'freight', mode: 'main_up', spawnSec: 98, isPass: true })
           ];
         }
       },

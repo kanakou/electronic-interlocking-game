@@ -149,6 +149,12 @@ window.SOUND = (function () {
     autoUnlock() {
       playTone(540, 0.05, 'sine', 0.035, 0);
     },
+    couple() {
+      // Coupler mechanical lock clunk + crisp confirmation tone (ガチャン・連結完了)
+      playTone(190, 0.07, 'square', 0.08, 0);
+      playTone(420, 0.06, 'triangle', 0.07, 0.05);
+      playTone(1046.5, 0.14, 'sine', 0.07, 0.12);
+    },
     shiftComplete() {
       playTone(523.25, 0.14, 'sine', 0.08, 0);
       playTone(659.25, 0.14, 'sine', 0.08, 0.13);

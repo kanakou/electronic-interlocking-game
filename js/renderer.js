@@ -573,12 +573,15 @@ window.Renderer = (function () {
       if (previewSig && !uiState.cancelMode) {
         const candidates = STATION.getRoutesForSignal(previewSig);
         candidates.forEach((route) => {
-          const check = il.checkRoute(route.id);
+          const callOpts = uiState.callingOnMode && sim.canCallingOnDest(route.destTrack)
+            ? { callingOn: true, allowOccupiedDest: route.destTrack }
+            : null;
+          const check = il.checkRoute(route.id, callOpts);
           const pts = route.polyline.map((p) => p.join(',')).join(' ');
           this.layers.preview.appendChild(el('polyline', {
             points: pts,
             fill: 'none',
-            stroke: check.ok ? 'rgba(253, 224, 71, 0.72)' : 'rgba(251, 146, 60, 0.45)',
+            stroke: check.ok ? (callOpts ? 'rgba(56, 189, 248, 0.85)' : 'rgba(253, 224, 71, 0.72)') : 'rgba(251, 146, 60, 0.45)',
             'stroke-width': 4.5,
             'stroke-dasharray': '7 6',
             'stroke-linecap': 'round',
@@ -607,6 +610,17 @@ window.Renderer = (function () {
           }));
           const mid = ar.route.polyline[Math.floor(ar.route.polyline.length / 2)] || ar.route.polyline[0];
           approachLockPills.push({ x: mid[0], y: mid[1], sec: Math.ceil(ar.approachLockRemaining) });
+        } else if (ar.isCallingOn) {
+          this.layers.locked.appendChild(el('polyline', {
+            points: pts,
+            fill: 'none',
+            stroke: '#67e8f9',
+            'stroke-width': 6.4,
+            'stroke-dasharray': '12 5',
+            'stroke-linecap': 'butt',
+            'stroke-linejoin': 'round',
+            filter: 'url(#glow-white)'
+          }));
         } else {
           this.layers.locked.appendChild(el('polyline', {
             points: pts,
@@ -667,10 +681,10 @@ window.Renderer = (function () {
         const isSelected = uiState.selectedSignal === sigId || uiState.hoverSignal === sigId;
 
         if (node.isShunt) {
-          if (aspect === 'W') {
+          if (aspect === 'W' || aspect === 'C') {
             node.redLens.setAttribute('fill', '#2a1616');
             node.redLens.removeAttribute('filter');
-            node.whiteLens.setAttribute('fill', '#ffffff');
+            node.whiteLens.setAttribute('fill', aspect === 'C' ? '#67e8f9' : '#ffffff');
             node.whiteLens.setAttribute('filter', 'url(#glow-white)');
           } else {
             node.redLens.setAttribute('fill', '#ff2a2a');
@@ -678,12 +692,12 @@ window.Renderer = (function () {
             node.whiteLens.setAttribute('fill', '#23272e');
             node.whiteLens.removeAttribute('filter');
           }
-          const accent = isSelected ? '#fef08a' : aspect === 'W' ? '#ffffff' : '#a78bfa';
+          const accent = isSelected ? '#fef08a' : aspect === 'C' ? '#67e8f9' : aspect === 'W' ? '#ffffff' : '#a78bfa';
           node.box.setAttribute('stroke', accent);
           node.box.setAttribute('stroke-width', isSelected ? 2.4 : 1.5);
-          node.leader.setAttribute('stroke', isSelected ? '#fef08a' : aspect === 'W' ? '#f8fafc' : 'rgba(196, 181, 253, 0.55)');
+          node.leader.setAttribute('stroke', isSelected ? '#fef08a' : aspect === 'C' ? '#67e8f9' : aspect === 'W' ? '#f8fafc' : 'rgba(196, 181, 253, 0.55)');
           node.plate.setAttribute('stroke', accent);
-          node.sigLabel.setAttribute('fill', isSelected ? '#fef08a' : aspect === 'W' ? '#ffffff' : '#e9d5ff');
+          node.sigLabel.setAttribute('fill', isSelected ? '#fef08a' : aspect === 'C' ? '#a5f3fc' : aspect === 'W' ? '#ffffff' : '#e9d5ff');
         } else {
           // Reset all 3 lenses first
           node.redLens.setAttribute('fill', '#2a1616');
@@ -699,17 +713,22 @@ window.Renderer = (function () {
           } else if (aspect === 'Y') {
             node.yellowLens.setAttribute('fill', '#ffbe0b');
             node.yellowLens.setAttribute('filter', 'url(#glow-amber)');
+          } else if (aspect === 'C') {
+            // Calling-on indication: Red + glowing Cyan-White lamp
+            node.redLens.setAttribute('fill', '#ff2a2a');
+            node.yellowLens.setAttribute('fill', '#67e8f9');
+            node.yellowLens.setAttribute('filter', 'url(#glow-white)');
           } else {
             node.redLens.setAttribute('fill', '#ff2a2a');
             node.redLens.setAttribute('filter', 'url(#glow-red)');
           }
 
-          const accent = isSelected ? '#fef08a' : aspect === 'G' ? '#4ade80' : aspect === 'Y' ? '#fbbf24' : '#c5dad8';
+          const accent = isSelected ? '#fef08a' : aspect === 'C' ? '#67e8f9' : aspect === 'G' ? '#4ade80' : aspect === 'Y' ? '#fbbf24' : '#c5dad8';
           node.box.setAttribute('stroke', accent);
           node.box.setAttribute('stroke-width', isSelected ? 2.4 : 1.5);
-          node.leader.setAttribute('stroke', isSelected ? '#fef08a' : aspect === 'G' ? '#4ade80' : aspect === 'Y' ? '#fbbf24' : 'rgba(220, 238, 236, 0.55)');
-          node.plate.setAttribute('stroke', isSelected ? '#fef08a' : aspect === 'G' ? '#4ade80' : aspect === 'Y' ? '#fbbf24' : '#9db6b3');
-          node.sigLabel.setAttribute('fill', isSelected ? '#fef08a' : aspect === 'G' ? '#86efac' : aspect === 'Y' ? '#fde047' : '#f1f7f6');
+          node.leader.setAttribute('stroke', isSelected ? '#fef08a' : aspect === 'C' ? '#67e8f9' : aspect === 'G' ? '#4ade80' : aspect === 'Y' ? '#fbbf24' : 'rgba(220, 238, 236, 0.55)');
+          node.plate.setAttribute('stroke', isSelected ? '#fef08a' : aspect === 'C' ? '#67e8f9' : aspect === 'G' ? '#4ade80' : aspect === 'Y' ? '#fbbf24' : '#9db6b3');
+          node.sigLabel.setAttribute('fill', isSelected ? '#fef08a' : aspect === 'C' ? '#a5f3fc' : aspect === 'G' ? '#86efac' : aspect === 'Y' ? '#fde047' : '#f1f7f6');
         }
       });
 
@@ -737,7 +756,10 @@ window.Renderer = (function () {
       const validExits = new Map();
       if (uiState.selectedSignal && !uiState.cancelMode) {
         STATION.getRoutesForSignal(uiState.selectedSignal).forEach((route) => {
-          const check = il.checkRoute(route.id);
+          const callOpts = uiState.callingOnMode && sim.canCallingOnDest(route.destTrack)
+            ? { callingOn: true, allowOccupiedDest: route.destTrack }
+            : null;
+          const check = il.checkRoute(route.id, callOpts);
           validExits.set(route.exitBtn, check);
         });
       }
@@ -813,6 +835,12 @@ window.Renderer = (function () {
         } else if (tr.state === 'ready_depart') {
           badge = curLeg.expectedNextBlock === 'HD1' ? '入換待' : '発車待ち';
           badgeColor = '#fde047';
+        } else if (tr.state === 'stopped' && tr.waitingCouple) {
+          badge = '連結待ち';
+          badgeColor = '#38bdf8';
+        } else if (tr.state === 'entering_track' && tr.isCallingOnEntry) {
+          badge = '誘導連結';
+          badgeColor = '#67e8f9';
         } else if (tr.state === 'stopped') {
           const targetDep = typeof curLeg.effectiveDepTime === 'number' ? curLeg.effectiveDepTime : curLeg.depTime;
           const rem = Math.max(0, Math.ceil(targetDep - sim.simTime));

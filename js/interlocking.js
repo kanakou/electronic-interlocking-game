@@ -51,9 +51,11 @@ window.Interlocking = (function () {
       return null;
     }
 
-    checkRoute(routeId) {
+    checkRoute(routeId, options) {
       const route = STATION.ROUTES[routeId];
       if (!route) return { ok: false, reason: '指定された進路が存在しません。' };
+      const opts = options || {};
+      const allowOccDest = (opts.callingOn && opts.allowOccupiedDest === route.destTrack) ? route.destTrack : null;
 
       // 1. Same signal already active
       const existingSameSig = this.getActiveRouteForSignal(route.signal);
@@ -154,8 +156,9 @@ window.Interlocking = (function () {
         }
       }
 
-      // 3. Check track occupancy on lockedTracks
+      // 3. Check track occupancy on lockedTracks (calling-on mode allows ONLY the designated coupling destination track)
       for (const tid of route.lockedTracks) {
+        if (allowOccDest && tid === allowOccDest) continue;
         if (this.isTrackOccupied(tid)) {
           const tObj = STATION.TRACKS[tid];
           const tName = tObj.name;
@@ -193,6 +196,11 @@ window.Interlocking = (function () {
         }
         const sig = STATION.SIGNALS[sigId];
         const route = active.route;
+        // Calling-on signal (誘導信号現示) -> 'C'
+        if (active.isCallingOn) {
+          this.signals[sigId] = 'C';
+          return;
+        }
         // Shunting signal -> White proceed ('W')
         if ((sig && sig.kind === 'shunt') || route.kind === 'shunt') {
           this.signals[sigId] = 'W';
@@ -211,9 +219,10 @@ window.Interlocking = (function () {
       });
     }
 
-    setRoute(routeId) {
-      const check = this.checkRoute(routeId);
+    setRoute(routeId, options) {
+      const check = this.checkRoute(routeId, options);
       if (!check.ok) return check;
+      const opts = options || {};
 
       const route = STATION.ROUTES[routeId];
       Object.entries(route.turnouts).forEach(([toId, pos]) => {
@@ -224,7 +233,8 @@ window.Interlocking = (function () {
         route,
         signalCleared: true,
         trainEnteredThroat: false,
-        approachLockRemaining: 0
+        approachLockRemaining: 0,
+        isCallingOn: !!opts.callingOn
       };
       this.syncSignalAspects();
 
