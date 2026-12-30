@@ -71,6 +71,7 @@ window.Simulation = (function () {
         wrongTracks: 0
       };
       this.scoreBreakdown = {};
+      this.blockClearCooldown = {};
     }
 
     recordScore(key, label, delta) {
@@ -168,6 +169,13 @@ window.Simulation = (function () {
       const dtClock = dtPlay * clockScale;
       this.simTime += dtClock;
 
+      // Tick single-track/approach block clearance cooldowns so opposing trains never spawn immediately after an exit
+      Object.keys(this.blockClearCooldown).forEach((tid) => {
+        if (this.blockClearCooldown[tid] > 0) {
+          this.blockClearCooldown[tid] = Math.max(0, this.blockClearCooldown[tid] - dtPlay);
+        }
+      });
+
       const unlockedApproach = this.interlocking.tickApproachLocks(dtPlay);
       if (unlockedApproach.length > 0) {
         unlockedApproach.forEach((route) => {
@@ -253,7 +261,8 @@ window.Simulation = (function () {
       if (tr.state === 'scheduled') {
         if (this.simTime >= tr.spawnTime) {
           const blockBusy = this.interlocking.isTrackOccupied(leg.approachTrack) ||
-                            this.interlocking.isApproachLockedForDeparture(leg.approachTrack);
+                            this.interlocking.isApproachLockedForDeparture(leg.approachTrack) ||
+                            (this.blockClearCooldown[leg.approachTrack] || 0) > 0;
           if (!blockBusy) {
             tr.state = 'approaching';
             tr.currentTrack = leg.approachTrack;
@@ -534,6 +543,8 @@ window.Simulation = (function () {
           if (isDepot) {
             this.emitLog('ok', `【入庫完了】${tr.id}が${exitedTrack.shortName}へ入庫しました。`);
           } else if (exitedTrack) {
+            // Require realistic clearance interval (5 play-sec) before an opposing train can enter the same outer block
+            this.blockClearCooldown[tr.currentTrack] = 5.0;
             this.emitLog('info', `【閉そく解除】${tr.id}が${exitedTrack.shortName}を通過完了しました。`);
           }
           tr.state = 'completed';
