@@ -11,6 +11,16 @@
     ttDockMode: 'normal', // 'normal' | 'min' | 'max'
     activeSideTab: 'timetable' // 'timetable' | 'log'
   };
+  let uiDirty = true;
+  let lastHudKey = '';
+  let lastTransitHtml = '';
+  let lastTimetableHtml = '';
+  let lastRenderTime = 0;
+  const RENDER_INTERVAL_MS = 33; // ~30fps cap while active; instant render on user interaction
+
+  function markUiDirty() {
+    uiDirty = true;
+  }
 
   function formatAspectLabel(aspect) {
     if (aspect === 'C') return '誘導現示（低速連結）';
@@ -148,6 +158,7 @@
       showScoreDelta(label, delta);
     },
     onTurnoutsCompleted(turnoutTick) {
+      markUiDirty();
       if (turnoutTick.clearedRoutes.length > 0) {
         SOUND.routeSet();
         if (dom.msgTag.textContent === '転てつ器転換中') {
@@ -169,12 +180,17 @@
 
   const renderer = new Renderer(document.getElementById('interlocking-svg'), {
     onEntranceClick(signalId) {
+      markUiDirty();
       handleEntranceClick(signalId);
     },
     onEntranceHover(signalId) {
-      uiState.hoverSignal = signalId;
+      if (uiState.hoverSignal !== signalId) {
+        uiState.hoverSignal = signalId;
+        markUiDirty();
+      }
     },
     onExitClick(exitId) {
+      markUiDirty();
       handleExitClick(exitId);
     }
   });
@@ -351,6 +367,7 @@
 
   function handleLeverTurn(lvr, targetPos) {
     if (guardPausedHardMode()) return;
+    markUiDirty();
     if (targetPos === 'N') {
       // Return to Normal (定位): deselect or cancel active route on either side
       const activeSig =
@@ -463,6 +480,7 @@
 
   function handleTurnoutKnobClick(turnoutId) {
     if (guardPausedHardMode()) return;
+    markUiDirty();
     const res = interlocking.toggleTurnoutManual(turnoutId);
     if (res.ok) {
       SOUND.knobTurn();
@@ -488,6 +506,7 @@
   }
 
   function updateLeverDesk() {
+    if (dom.leverDesk && dom.leverDesk.hidden) return;
     // Sync Red Signal Levers (L / N / R)
     Object.values(signalLeverNodes).forEach((node) => {
       const { lvr } = node;
@@ -655,6 +674,7 @@
 
   function setCancelMode(active) {
     uiState.cancelMode = !!active;
+    markUiDirty();
     if (dom.panelSection) dom.panelSection.classList.toggle('cancel-mode-active', uiState.cancelMode);
     if (dom.cancelModeBanner) dom.cancelModeBanner.hidden = !uiState.cancelMode;
     if (uiState.cancelMode) {
@@ -855,13 +875,17 @@
       chips.push(`<span class="transit-chip chip-next">${activeCount > 0 ? '全列車接近済み（構内取扱中）' : '全列車の取扱が完了しました'}</span>`);
     }
 
-    dom.transitStrip.innerHTML = chips.join('');
+    const transitHtml = chips.join('');
+    if (transitHtml !== lastTransitHtml) {
+      lastTransitHtml = transitHtml;
+      dom.transitStrip.innerHTML = transitHtml;
+    }
   }
 
   let lastTimetableRender = 0;
   function renderTimetable(force) {
     const now = performance.now();
-    if (!force && now - lastTimetableRender < 250) return;
+    if (!force && now - lastTimetableRender < 500) return;
     lastTimetableRender = now;
     renderTransitStrip();
 
@@ -877,7 +901,11 @@
     }
 
     if (visibleTrains.length === 0) {
-      dom.timetableBody.innerHTML = '<div style="text-align:center;color:var(--text-muted);padding:12px 6px;font-size:11.5px;">在線中・接近予定の列車はありません（「⤢ 最大」で進出済み含め全列車表示）</div>';
+      const emptyHtml = '<div style="text-align:center;color:var(--text-muted);padding:12px 6px;font-size:11.5px;">在線中・接近予定の列車はありません（「⤢ 最大」で進出済み含め全列車表示）</div>';
+      if (emptyHtml !== lastTimetableHtml) {
+        lastTimetableHtml = emptyHtml;
+        dom.timetableBody.innerHTML = emptyHtml;
+      }
       return;
     }
 
@@ -916,12 +944,34 @@
       </div>`;
     });
 
-    dom.timetableBody.innerHTML = cards.join('');
+    const ttHtml = cards.join('');
+    if (ttHtml !== lastTimetableHtml) {
+      lastTimetableHtml = ttHtml;
+      dom.timetableBody.innerHTML = ttHtml;
+    }
   }
 
   function updateHUD() {
     const stage = STATION.getStage();
-    dom.clock.textContent = TIMETABLE.formatClock(sim.simTime);
+    const clockText = TIMETABLE.formatClock(sim.simTime);
+    const { downState, upState } = sim.getApproachStates();
+    let downPrewarnSig = null;
+    let upPrewarnSig = null;
+    for (const tr of sim.trains) {
+      if (tr.legIndex === 0 && isPrewarningHomeRed(tr)) {
+        const sig = sim.getCurrentLeg(tr).homeSignal;
+        if (tr.dir === 'R') downPrewarnSig = sig;
+        else upPrewarnSig = sig;
+      }
+    }
+    const downCls = downState === 'waiting' ? 'waiting' : downPrewarnSig ? 'prewarn' : downState;
+    const upCls = upState === 'waiting' ? 'waiting' : upPrewarnSig ? 'prewarn' : upState;
+
+    const hudKey = `${stage.id}|${sim.shiftName}|${clockText}|${sim.clockMode}|${sim.clockScale}|${sim.hardMode ? 1 : 0}|${sim.stats.score}|${sim.stats.completedCount}/${sim.trains.length}|${downCls}|${downPrewarnSig || ''}|${upCls}|${upPrewarnSig || ''}|${sim.paused ? 1 : 0}`;
+    if (hudKey === lastHudKey) return;
+    lastHudKey = hudKey;
+
+    dom.clock.textContent = clockText;
     dom.shiftBadge.textContent = `${stage.badge}・${sim.shiftName}`;
     if (sim.clockMode === 'real') {
       dom.clockModePill.textContent = '等倍 1:1';
@@ -936,21 +986,6 @@
     dom.hardModePill.hidden = !sim.hardMode;
     dom.hudScore.textContent = String(sim.stats.score);
     dom.hudProgress.textContent = `${sim.stats.completedCount}/${sim.trains.length}`;
-
-    const { downState, upState } = sim.getApproachStates();
-    // Pre-warning check for approaching trains whose home signal is still RED
-    let downPrewarnSig = null;
-    let upPrewarnSig = null;
-    for (const tr of sim.trains) {
-      if (tr.legIndex === 0 && isPrewarningHomeRed(tr)) {
-        const sig = sim.getCurrentLeg(tr).homeSignal;
-        if (tr.dir === 'R') downPrewarnSig = sig;
-        else upPrewarnSig = sig;
-      }
-    }
-
-    const downCls = downState === 'waiting' ? 'waiting' : downPrewarnSig ? 'prewarn' : downState;
-    const upCls = upState === 'waiting' ? 'waiting' : upPrewarnSig ? 'prewarn' : upState;
 
     dom.lampDown.className = 'ind-lamp' + (downCls !== 'idle' ? ` ${downCls}` : '');
     dom.lampUp.className = 'ind-lamp' + (upCls !== 'idle' ? ` ${upCls}` : '');
@@ -1066,6 +1101,10 @@
     if (dom.chkHardMode) dom.chkHardMode.checked = sim.hardMode;
     uiState.selectedSignal = null;
     uiState.hoverSignal = null;
+    lastHudKey = '';
+    lastTransitHtml = '';
+    lastTimetableHtml = '';
+    markUiDirty();
     setCancelMode(false);
     setCallingOnMode(false);
     applyStageChrome();
@@ -1164,6 +1203,7 @@
   // ===== Event Listeners =====
   dom.btnPause.addEventListener('click', () => {
     sim.paused = !sim.paused;
+    markUiDirty();
     SOUND.click();
     updatePauseButton();
     setStatusMessage(
@@ -1178,6 +1218,7 @@
   function setSpeed(spd) {
     if (!SPEED_LEVELS.includes(spd)) return;
     sim.speed = spd;
+    markUiDirty();
     dom.speedBtns.forEach((b) => b.classList.toggle('active', Number(b.dataset.speed) === spd));
   }
 
@@ -1258,6 +1299,7 @@
 
   function setCallingOnMode(active) {
     uiState.callingOnMode = !!active;
+    markUiDirty();
     if (uiState.callingOnMode) {
       setCancelMode(false);
       setStatusMessage('info', '誘導信号', '連結待ち列車が停車中の番線へ始点→終点ボタンを押すと、誘導現示で低速連結進入できます。');
@@ -1295,6 +1337,7 @@
         dom.appShell.classList.add('lever-desk-open');
       }
       dom.leverDesk.hidden = false;
+      updateLeverDesk();
     } else {
       dom.leverDesk.hidden = true;
       if (dom.appShell) {
@@ -1303,6 +1346,7 @@
       }
     }
     dom.btnToggleLevers.classList.toggle('active', isNowVisible);
+    markUiDirty();
   });
 
   window.addEventListener('resize', () => {
@@ -1429,6 +1473,7 @@
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
     if (e.key === 'Escape') {
       uiState.selectedSignal = null;
+      markUiDirty();
       setCancelMode(false);
       setCallingOnMode(false);
       dom.modalHelp.hidden = true;
@@ -1454,17 +1499,38 @@
     }
   });
 
-  // ===== Main Animation Loop =====
+  // ===== Main Animation Loop (30fps cap while active, idle-skip when paused/hidden) =====
   let lastFrame = performance.now();
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) {
+      lastFrame = performance.now();
+      markUiDirty();
+    }
+  });
+
   function loop(now) {
     const dt = Math.min(0.1, (now - lastFrame) / 1000);
     lastFrame = now;
 
-    sim.step(dt);
-    renderer.render(sim, uiState);
-    updateLeverDesk();
-    updateHUD();
-    renderTimetable(false);
+    const startOpen = !!(dom.startScreen && !dom.startScreen.hidden);
+    const activeSim = !startOpen && !sim.paused && !sim.finished;
+    const flashing = renderer.hasActiveFlash(now);
+
+    if (activeSim) {
+      sim.step(dt);
+    }
+
+    const shouldRender = uiDirty || flashing || (activeSim && now - lastRenderTime >= RENDER_INTERVAL_MS);
+    if (shouldRender) {
+      lastRenderTime = now;
+      uiDirty = false;
+      renderer.render(sim, uiState);
+      updateLeverDesk();
+      updateHUD();
+      if (activeSim) {
+        renderTimetable(false);
+      }
+    }
 
     requestAnimationFrame(loop);
   }

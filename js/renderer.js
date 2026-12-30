@@ -39,8 +39,31 @@ window.Renderer = (function () {
       this.flashTrackId = null;
       this.flashUntil = 0;
 
+      this.resetRenderCache();
       this.ensureDefs();
       this.buildStaticBoard();
+    }
+
+    resetRenderCache() {
+      this.cache = {
+        turnouts: {},
+        signals: {},
+        previewKey: null,
+        lockedKey: null,
+        occKey: null,
+        btnKey: null,
+        approachPillsKey: null
+      };
+      this.trainNodes = {};
+      this.cachedApproachPills = [];
+      this.approachPillGroup = null;
+      if (this.layers && this.layers.trains) {
+        this.layers.trains.innerHTML = '';
+      }
+    }
+
+    hasActiveFlash(now) {
+      return !!(this.flashTrackId && now < this.flashUntil);
     }
 
     ensureDefs() {
@@ -94,13 +117,7 @@ window.Renderer = (function () {
 
       const stage = STATION.getStage();
       this.svg.setAttribute('viewBox', stage.viewBox);
-      ['glow-white', 'glow-red', 'glow-green', 'glow-amber'].forEach((fid) => {
-        const f = this.svg.querySelector(`#${fid}`);
-        if (f) {
-          f.setAttribute('width', String(stage.vbW));
-          f.setAttribute('height', String(stage.vbH));
-        }
-      });
+      this.resetRenderCache();
 
       this.buildStaticBoard();
     }
@@ -340,7 +357,7 @@ window.Renderer = (function () {
 
           redLens = el('circle', {
             cx: sig.x - 5 * dirSign, cy: sig.y - 1.5, r: 4.0,
-            fill: '#ff2a2a', filter: 'url(#glow-red)'
+            fill: '#ff2a2a', stroke: '#ff2a2a', 'stroke-width': 1.8, 'stroke-opacity': 0.45
           });
           whiteLens = el('circle', {
             cx: sig.x + 5 * dirSign, cy: sig.y - 1.5, r: 4.0,
@@ -388,7 +405,7 @@ window.Renderer = (function () {
 
           redLens = el('circle', {
             cx: sig.x - 10 * dirSign, cy: sig.y - 1.5, r: 3.9,
-            fill: '#ff2a2a', filter: 'url(#glow-red)'
+            fill: '#ff2a2a', stroke: '#ff2a2a', 'stroke-width': 1.8, 'stroke-opacity': 0.45
           });
           yellowLens = el('circle', {
             cx: sig.x, cy: sig.y - 1.5, r: 3.9,
@@ -539,13 +556,39 @@ window.Renderer = (function () {
     render(sim, uiState) {
       const il = sim.interlocking;
       const now = performance.now();
+      const activeFlashTrack = this.hasActiveFlash(now) ? this.flashTrackId : null;
 
-      // 1. Update Turnouts (realistic unlit/dark indication during throw, then crisp snap when locked)
+      // Build compact change-detection keys once per frame
+      const activeEntries = Object.values(il.activeRoutes);
+      const activeRouteKey = activeEntries.map((ar) => {
+        const r = ar.route;
+        return `${r.id}:${il.isRouteReady(r.id) ? 1 : 0}:${ar.isCallingOn ? 1 : 0}:${Math.ceil(ar.approachLockRemaining || 0)}`;
+      }).join('|');
+
+      const occEntries = [];
+      Object.values(STATION.TRACKS).forEach((track) => {
+        if (il.isTrackOccupied(track.id)) {
+          if (track.isThroat) {
+            const trainIds = il.occupancy[track.id] || [];
+            const tr = sim.trains.find((t) => trainIds.includes(t.id));
+            const branch = tr ? (tr.viaTrack || tr.assignedTrack || '') : '';
+            occEntries.push(`${track.id}:${branch}`);
+          } else {
+            occEntries.push(track.id);
+          }
+        }
+      });
+      const occKey = `${occEntries.join('|')}#F:${activeFlashTrack || ''}`;
+
+      // 1. Update Turnouts (dirty-checked; unlit/dark indication during throw)
       Object.entries(this.turnoutNodes).forEach(([id, node]) => {
         const pos = il.turnouts[id] || 'N';
         const moving = il.getTurnoutMovingState(id);
+        const stateKey = moving ? `M:${moving.from}` : pos;
+        if (this.cache.turnouts[id] === stateKey) return;
+        this.cache.turnouts[id] = stateKey;
+
         if (moving) {
-          // Real interlocking panel: indication goes dark (無表示) while point is in transit
           const prevEnd = moving.from === 'N' ? node.def.normalEnd : node.def.reverseEnd;
           node.blade.setAttribute('x2', prevEnd.x);
           node.blade.setAttribute('y2', prevEnd.y);
@@ -564,127 +607,143 @@ window.Renderer = (function () {
         }
       });
 
-      // 2. Render Route Preview
-      this.layers.preview.innerHTML = '';
+      const waitingCoupleKey = uiState.callingOnMode
+        ? sim.trains.filter((t) => t.waitingCouple && t.state === 'stopped').map((t) => t.assignedTrack || '').join(',')
+        : '';
+
+      // 2. Render Route Preview (only when preview inputs change)
       const previewSig = uiState.selectedSignal || uiState.hoverSignal;
-      if (previewSig && !uiState.cancelMode) {
-        const candidates = STATION.getRoutesForSignal(previewSig);
-        candidates.forEach((route) => {
-          const callOpts = uiState.callingOnMode && sim.canCallingOnDest(route.destTrack)
-            ? { callingOn: true, allowOccupiedDest: route.destTrack }
-            : null;
-          const check = il.checkRoute(route.id, callOpts);
-          const pts = route.polyline.map((p) => p.join(',')).join(' ');
-          this.layers.preview.appendChild(el('polyline', {
-            points: pts,
-            fill: 'none',
-            stroke: check.ok ? (callOpts ? 'rgba(56, 189, 248, 0.85)' : 'rgba(253, 224, 71, 0.72)') : 'rgba(251, 146, 60, 0.45)',
-            'stroke-width': 4.5,
-            'stroke-dasharray': '7 6',
-            'stroke-linecap': 'round',
-            'stroke-linejoin': 'round'
-          }));
-        });
-      }
-
-      // 3. Render Locked Routes (Glowing White Optical Bar / Approach-Locking Amber Countdown)
-      this.layers.locked.innerHTML = '';
-      const approachLockPills = [];
-      Object.values(il.activeRoutes).forEach((ar) => {
-        if (!il.isRouteReady(ar.route.id)) return;
-        const pts = ar.route.polyline.map((p) => p.join(',')).join(' ');
-        if (ar.approachLockRemaining > 0) {
-          this.layers.locked.appendChild(el('polyline', {
-            points: pts,
-            fill: 'none',
-            stroke: '#fbbf24',
-            'stroke-width': 6.2,
-            'stroke-dasharray': '10 6',
-            'stroke-linecap': 'butt',
-            'stroke-linejoin': 'round',
-            filter: 'url(#glow-amber)'
-          }));
-          const mid = ar.route.polyline[Math.floor(ar.route.polyline.length / 2)] || ar.route.polyline[0];
-          approachLockPills.push({ x: mid[0], y: mid[1], sec: Math.ceil(ar.approachLockRemaining) });
-        } else if (ar.isCallingOn) {
-          this.layers.locked.appendChild(el('polyline', {
-            points: pts,
-            fill: 'none',
-            stroke: '#67e8f9',
-            'stroke-width': 6.4,
-            'stroke-dasharray': '12 5',
-            'stroke-linecap': 'butt',
-            'stroke-linejoin': 'round',
-            filter: 'url(#glow-white)'
-          }));
-        } else {
-          this.layers.locked.appendChild(el('polyline', {
-            points: pts,
-            fill: 'none',
-            stroke: '#ffffff',
-            'stroke-width': 6.8,
-            'stroke-linecap': 'butt',
-            'stroke-linejoin': 'round',
-            filter: 'url(#glow-white)'
-          }));
-        }
-      });
-
-      // 4. Render Occupied Tracks (Glowing Red Optical Bar — 軌道在線・赤点灯)
-      this.layers.occupied.innerHTML = '';
-      Object.values(STATION.TRACKS).forEach((track) => {
-        const isOcc = il.isTrackOccupied(track.id);
-        const isFlashing = this.flashTrackId === track.id && now < this.flashUntil;
-        if (!isOcc && !isFlashing) return;
-
-        // For throat tracks, highlight the branch matching the occupying train
-        if (track.isThroat) {
-          const trainIds = il.occupancy[track.id] || [];
-          const tr = sim.trains.find((t) => trainIds.includes(t.id));
-          const targetBranch = tr ? (tr.viaTrack || tr.assignedTrack || null) : null;
-          track.segments.forEach((seg) => {
-            const match = isFlashing || !targetBranch || STATION.branchMatches(targetBranch, seg.branch);
-            if (match) {
-              this.layers.occupied.appendChild(el('line', {
-                x1: seg.x1, y1: seg.y1, x2: seg.x2, y2: seg.y2,
-                stroke: isFlashing && !isOcc ? '#fde047' : '#ff2b2b',
-                'stroke-width': 7.5,
-                'stroke-linecap': 'butt',
-                class: isFlashing ? 'track-flash-error' : '',
-                filter: 'url(#glow-red)'
-              }));
-            }
-          });
-        } else {
-          track.segments.forEach((seg) => {
-            this.layers.occupied.appendChild(el('line', {
-              x1: seg.x1, y1: seg.y1, x2: seg.x2, y2: seg.y2,
-              stroke: isFlashing && !isOcc ? '#fde047' : '#ff2b2b',
-              'stroke-width': 7.5,
-              'stroke-linecap': 'butt',
-              class: isFlashing ? 'track-flash-error' : '',
-              filter: 'url(#glow-red)'
+      const previewKey = `${previewSig || ''}|${uiState.cancelMode ? 1 : 0}|${uiState.callingOnMode ? 1 : 0}|${waitingCoupleKey}|${activeRouteKey}|${occKey}`;
+      if (previewKey !== this.cache.previewKey) {
+        this.cache.previewKey = previewKey;
+        this.layers.preview.innerHTML = '';
+        if (previewSig && !uiState.cancelMode) {
+          const candidates = STATION.getRoutesForSignal(previewSig);
+          candidates.forEach((route) => {
+            const callOpts = uiState.callingOnMode && sim.canCallingOnDest(route.destTrack)
+              ? { callingOn: true, allowOccupiedDest: route.destTrack }
+              : null;
+            const check = il.checkRoute(route.id, callOpts);
+            const pts = route.polyline.map((p) => p.join(',')).join(' ');
+            this.layers.preview.appendChild(el('polyline', {
+              points: pts,
+              fill: 'none',
+              stroke: check.ok ? (callOpts ? 'rgba(56, 189, 248, 0.85)' : 'rgba(253, 224, 71, 0.72)') : 'rgba(251, 146, 60, 0.45)',
+              'stroke-width': 4.5,
+              'stroke-dasharray': '7 6',
+              'stroke-linecap': 'round',
+              'stroke-linejoin': 'round'
             }));
           });
         }
-      });
+      }
 
-      // 5. Update Signal Aspects (Main-line R/Y/G & Shunting R/W) & Highlighting
+      // 3. Render Locked Routes (zero-blur translucent halo + crisp core polyline)
+      if (activeRouteKey !== this.cache.lockedKey) {
+        this.cache.lockedKey = activeRouteKey;
+        this.layers.locked.innerHTML = '';
+        const approachLockPills = [];
+        activeEntries.forEach((ar) => {
+          if (!il.isRouteReady(ar.route.id)) return;
+          const pts = ar.route.polyline.map((p) => p.join(',')).join(' ');
+          if (ar.approachLockRemaining > 0) {
+            this.layers.locked.appendChild(el('polyline', {
+              points: pts, fill: 'none', stroke: '#fbbf24', 'stroke-opacity': 0.24,
+              'stroke-width': 11, 'stroke-linecap': 'butt', 'stroke-linejoin': 'round'
+            }));
+            this.layers.locked.appendChild(el('polyline', {
+              points: pts, fill: 'none', stroke: '#fbbf24', 'stroke-width': 6.2,
+              'stroke-dasharray': '10 6', 'stroke-linecap': 'butt', 'stroke-linejoin': 'round'
+            }));
+            const mid = ar.route.polyline[Math.floor(ar.route.polyline.length / 2)] || ar.route.polyline[0];
+            approachLockPills.push({ x: mid[0], y: mid[1], sec: Math.ceil(ar.approachLockRemaining) });
+          } else if (ar.isCallingOn) {
+            this.layers.locked.appendChild(el('polyline', {
+              points: pts, fill: 'none', stroke: '#67e8f9', 'stroke-opacity': 0.24,
+              'stroke-width': 11, 'stroke-linecap': 'butt', 'stroke-linejoin': 'round'
+            }));
+            this.layers.locked.appendChild(el('polyline', {
+              points: pts, fill: 'none', stroke: '#67e8f9', 'stroke-width': 6.4,
+              'stroke-dasharray': '12 5', 'stroke-linecap': 'butt', 'stroke-linejoin': 'round'
+            }));
+          } else {
+            this.layers.locked.appendChild(el('polyline', {
+              points: pts, fill: 'none', stroke: '#ffffff', 'stroke-opacity': 0.22,
+              'stroke-width': 11.5, 'stroke-linecap': 'butt', 'stroke-linejoin': 'round'
+            }));
+            this.layers.locked.appendChild(el('polyline', {
+              points: pts, fill: 'none', stroke: '#ffffff', 'stroke-width': 6.8,
+              'stroke-linecap': 'butt', 'stroke-linejoin': 'round'
+            }));
+          }
+        });
+        this.cachedApproachPills = approachLockPills;
+      }
+
+      // 4. Render Occupied Tracks (zero-blur translucent halo + crisp core red line)
+      if (occKey !== this.cache.occKey) {
+        this.cache.occKey = occKey;
+        this.layers.occupied.innerHTML = '';
+        const appendOccLine = (seg, color, isFlashing) => {
+          this.layers.occupied.appendChild(el('line', {
+            x1: seg.x1, y1: seg.y1, x2: seg.x2, y2: seg.y2,
+            stroke: color, 'stroke-opacity': 0.26, 'stroke-width': 11, 'stroke-linecap': 'butt'
+          }));
+          this.layers.occupied.appendChild(el('line', {
+            x1: seg.x1, y1: seg.y1, x2: seg.x2, y2: seg.y2,
+            stroke: color, 'stroke-width': 7.5, 'stroke-linecap': 'butt',
+            class: isFlashing ? 'track-flash-error' : ''
+          }));
+        };
+        Object.values(STATION.TRACKS).forEach((track) => {
+          const isOcc = il.isTrackOccupied(track.id);
+          const isFlashing = activeFlashTrack === track.id;
+          if (!isOcc && !isFlashing) return;
+          const color = isFlashing && !isOcc ? '#fde047' : '#ff2b2b';
+
+          if (track.isThroat) {
+            const trainIds = il.occupancy[track.id] || [];
+            const tr = sim.trains.find((t) => trainIds.includes(t.id));
+            const targetBranch = tr ? (tr.viaTrack || tr.assignedTrack || null) : null;
+            track.segments.forEach((seg) => {
+              if (isFlashing || !targetBranch || STATION.branchMatches(targetBranch, seg.branch)) {
+                appendOccLine(seg, color, isFlashing);
+              }
+            });
+          } else {
+            track.segments.forEach((seg) => appendOccLine(seg, color, isFlashing));
+          }
+        });
+      }
+
+      // 5. Update Signal Aspects (dirty-checked, zero-blur crisp stroke glow)
+      const setLens = (lens, fill, lit) => {
+        lens.setAttribute('fill', fill);
+        if (lit) {
+          lens.setAttribute('stroke', fill);
+          lens.setAttribute('stroke-width', 1.8);
+          lens.setAttribute('stroke-opacity', 0.45);
+        } else {
+          lens.removeAttribute('stroke');
+          lens.removeAttribute('stroke-width');
+          lens.removeAttribute('stroke-opacity');
+        }
+      };
+
       Object.entries(this.signalNodes).forEach(([sigId, node]) => {
         const aspect = il.signals[sigId] || 'R';
         const isSelected = uiState.selectedSignal === sigId || uiState.hoverSignal === sigId;
+        const sigKey = `${aspect}|${isSelected ? 1 : 0}`;
+        if (this.cache.signals[sigId] === sigKey) return;
+        this.cache.signals[sigId] = sigKey;
 
         if (node.isShunt) {
           if (aspect === 'W' || aspect === 'C') {
-            node.redLens.setAttribute('fill', '#2a1616');
-            node.redLens.removeAttribute('filter');
-            node.whiteLens.setAttribute('fill', aspect === 'C' ? '#67e8f9' : '#ffffff');
-            node.whiteLens.setAttribute('filter', 'url(#glow-white)');
+            setLens(node.redLens, '#2a1616', false);
+            setLens(node.whiteLens, aspect === 'C' ? '#67e8f9' : '#ffffff', true);
           } else {
-            node.redLens.setAttribute('fill', '#ff2a2a');
-            node.redLens.setAttribute('filter', 'url(#glow-red)');
-            node.whiteLens.setAttribute('fill', '#23272e');
-            node.whiteLens.removeAttribute('filter');
+            setLens(node.redLens, '#ff2a2a', true);
+            setLens(node.whiteLens, '#23272e', false);
           }
           const accent = isSelected ? '#fef08a' : aspect === 'C' ? '#67e8f9' : aspect === 'W' ? '#ffffff' : '#a78bfa';
           node.box.setAttribute('stroke', accent);
@@ -693,32 +752,21 @@ window.Renderer = (function () {
           node.plate.setAttribute('stroke', accent);
           node.sigLabel.setAttribute('fill', isSelected ? '#fef08a' : aspect === 'C' ? '#a5f3fc' : aspect === 'W' ? '#ffffff' : '#e9d5ff');
         } else {
-          // Reset all 3 lenses first
-          node.redLens.setAttribute('fill', '#2a1616');
-          node.redLens.removeAttribute('filter');
-          node.yellowLens.setAttribute('fill', '#2b2410');
-          node.yellowLens.removeAttribute('filter');
-          node.greenLens.setAttribute('fill', '#14261c');
-          node.greenLens.removeAttribute('filter');
+          setLens(node.redLens, '#2a1616', false);
+          setLens(node.yellowLens, '#2b2410', false);
+          setLens(node.greenLens, '#14261c', false);
 
           if (aspect === 'G') {
-            node.greenLens.setAttribute('fill', '#14e865');
-            node.greenLens.setAttribute('filter', 'url(#glow-green)');
+            setLens(node.greenLens, '#14e865', true);
           } else if (aspect === 'Y') {
-            node.yellowLens.setAttribute('fill', '#ffbe0b');
-            node.yellowLens.setAttribute('filter', 'url(#glow-amber)');
+            setLens(node.yellowLens, '#ffbe0b', true);
           } else if (aspect === 'W') {
-            // Dual-purpose departure/shunt signal showing white proceed for a shunting route
-            node.yellowLens.setAttribute('fill', '#ffffff');
-            node.yellowLens.setAttribute('filter', 'url(#glow-white)');
+            setLens(node.yellowLens, '#ffffff', true);
           } else if (aspect === 'C') {
-            // Calling-on indication: Red + glowing Cyan-White lamp
-            node.redLens.setAttribute('fill', '#ff2a2a');
-            node.yellowLens.setAttribute('fill', '#67e8f9');
-            node.yellowLens.setAttribute('filter', 'url(#glow-white)');
+            setLens(node.redLens, '#ff2a2a', true);
+            setLens(node.yellowLens, '#67e8f9', true);
           } else {
-            node.redLens.setAttribute('fill', '#ff2a2a');
-            node.redLens.setAttribute('filter', 'url(#glow-red)');
+            setLens(node.redLens, '#ff2a2a', true);
           }
 
           const accent = isSelected ? '#fef08a' : aspect === 'W' ? '#ffffff' : aspect === 'C' ? '#67e8f9' : aspect === 'G' ? '#4ade80' : aspect === 'Y' ? '#fbbf24' : '#c5dad8';
@@ -730,91 +778,77 @@ window.Renderer = (function () {
         }
       });
 
-      // 6. Update Entrance & Exit Button States
-      const activeSignalIds = new Set(Object.values(il.activeRoutes).map((ar) => ar.route.signal));
+      // 6. Update Entrance & Exit Button States (dirty-checked)
+      const btnKey = `${uiState.selectedSignal || ''}|${uiState.cancelMode ? 1 : 0}|${uiState.callingOnMode ? 1 : 0}|${waitingCoupleKey}|${activeRouteKey}|${occKey}`;
+      if (btnKey !== this.cache.btnKey) {
+        this.cache.btnKey = btnKey;
+        const activeSignalIds = new Set(activeEntries.map((ar) => ar.route.signal));
 
-      Object.entries(this.entranceBtnNodes).forEach(([sigId, item]) => {
-        const g = item.g;
-        g.classList.remove('selected', 'active-route', 'cancel-target', 'dimmed');
-        const isActive = activeSignalIds.has(sigId);
-        const isSelected = uiState.selectedSignal === sigId;
+        Object.entries(this.entranceBtnNodes).forEach(([sigId, item]) => {
+          const g = item.g;
+          g.classList.remove('selected', 'active-route', 'cancel-target', 'dimmed');
+          const isActive = activeSignalIds.has(sigId);
+          const isSelected = uiState.selectedSignal === sigId;
 
-        if (uiState.cancelMode) {
-          if (isActive) g.classList.add('cancel-target');
-          else g.classList.add('dimmed');
-        } else {
-          if (isSelected) g.classList.add('selected');
-          else if (isActive) g.classList.add('active-route');
+          if (uiState.cancelMode) {
+            if (isActive) g.classList.add('cancel-target');
+            else g.classList.add('dimmed');
+          } else {
+            if (isSelected) g.classList.add('selected');
+            else if (isActive) g.classList.add('active-route');
+          }
+
+          const angle = (isSelected || isActive) ? (item.dir === 'R' ? 45 : -45) : 0;
+          item.miniKnob.setAttribute('transform', `translate(${item.kx}, ${item.ky}) rotate(${angle})`);
+        });
+
+        const validExits = new Map();
+        if (uiState.selectedSignal && !uiState.cancelMode) {
+          STATION.getRoutesForSignal(uiState.selectedSignal).forEach((route) => {
+            const callOpts = uiState.callingOnMode && sim.canCallingOnDest(route.destTrack)
+              ? { callingOn: true, allowOccupiedDest: route.destTrack }
+              : null;
+            const check = il.checkRoute(route.id, callOpts);
+            validExits.set(route.exitBtn, check);
+          });
         }
 
-        const angle = (isSelected || isActive) ? (item.dir === 'R' ? 45 : -45) : 0;
-        item.miniKnob.setAttribute('transform', `translate(${item.kx}, ${item.ky}) rotate(${angle})`);
-      });
-
-      const validExits = new Map();
-      if (uiState.selectedSignal && !uiState.cancelMode) {
-        STATION.getRoutesForSignal(uiState.selectedSignal).forEach((route) => {
-          const callOpts = uiState.callingOnMode && sim.canCallingOnDest(route.destTrack)
-            ? { callingOn: true, allowOccupiedDest: route.destTrack }
-            : null;
-          const check = il.checkRoute(route.id, callOpts);
-          validExits.set(route.exitBtn, check);
+        Object.entries(this.exitBtnNodes).forEach(([exitId, g]) => {
+          g.classList.remove('exit-blink', 'exit-blink-locked', 'dimmed');
+          if (uiState.cancelMode) {
+            g.classList.add('dimmed');
+          } else if (uiState.selectedSignal) {
+            if (validExits.has(exitId)) {
+              const check = validExits.get(exitId);
+              g.classList.add(check.ok ? 'exit-blink' : 'exit-blink-locked');
+            } else {
+              g.classList.add('dimmed');
+            }
+          }
         });
       }
 
-      Object.entries(this.exitBtnNodes).forEach(([exitId, g]) => {
-        g.classList.remove('exit-blink', 'exit-blink-locked', 'dimmed');
-        if (uiState.cancelMode) {
-          g.classList.add('dimmed');
-        } else if (uiState.selectedSignal) {
-          if (validExits.has(exitId)) {
-            const check = validExits.get(exitId);
-            g.classList.add(check.ok ? 'exit-blink' : 'exit-blink-locked');
-          } else {
-            g.classList.add('dimmed');
-          }
-        }
-      });
+      // 7. Render Trains (reused SVG nodes with diff updates)
+      const boxW = 80;
+      const boxH = 22;
+      const seenTrainIds = new Set();
 
-      // 7. Render Trains (実物風 列車番号表示窓 — 黒窓＋高輝度LED列番表示)
-      this.layers.trains.innerHTML = '';
       sim.trains.forEach((tr) => {
         if (tr.state === 'scheduled' || tr.state === 'completed') return;
+        seenTrainIds.add(tr.id);
 
-        const g = el('g', { transform: `translate(${tr.x}, ${tr.y})` });
-        const boxW = 80;
-        const boxH = 22;
-
-        // Authentic black LED train-number window with type-colored LED digits
+        const x = Math.round(tr.x * 2) / 2;
+        const y = Math.round(tr.y * 2) / 2;
         const ledColor =
           tr.typeClass === 'express' ? '#ff6b6b' :
           tr.typeClass === 'freight' ? '#ffb703' :
           tr.typeClass === 'rapid' ? '#4ade80' : '#ffd166';
-
         const frameStroke =
           tr.state === 'held_home' ? '#ff3b3b' :
           tr.state === 'ready_depart' ? '#fde047' : '#b7cecc';
-
-        // Outer metal window bezel
-        g.appendChild(el('rect', {
-          x: -boxW / 2 - 1.5, y: -boxH / 2 - 1.5, width: boxW + 3, height: boxH + 3, rx: 3,
-          fill: '#101516', stroke: frameStroke, 'stroke-width': 2
-        }));
-        // Inner dark glass LED screen
-        g.appendChild(el('rect', {
-          x: -boxW / 2, y: -boxH / 2, width: boxW, height: boxH, rx: 2,
-          fill: '#080c0d'
-        }));
-
         const arrow = tr.dir === 'R' ? '▶' : '◀';
         const label = tr.dir === 'R' ? `${tr.id} ${arrow}` : `${arrow} ${tr.id}`;
-        g.appendChild(el('text', {
-          x: 0, y: 4.5,
-          fill: ledColor, 'font-size': 11.5, 'font-weight': 800,
-          'font-family': 'var(--font-mono)', 'text-anchor': 'middle'
-        }, label));
 
-        // Status tag below window
         const curLeg = sim.getCurrentLeg(tr);
         let badge = null;
         let badgeColor = '#fde047';
@@ -850,35 +884,124 @@ window.Renderer = (function () {
           badgeColor = '#ff8585';
         }
 
-        if (badge) {
-          g.appendChild(el('rect', {
+        let rec = this.trainNodes[tr.id];
+        if (!rec) {
+          const g = el('g', { transform: `translate(${x}, ${y})` });
+          const bezel = el('rect', {
+            x: -boxW / 2 - 1.5, y: -boxH / 2 - 1.5, width: boxW + 3, height: boxH + 3, rx: 3,
+            fill: '#101516', stroke: frameStroke, 'stroke-width': 2
+          });
+          const screen = el('rect', {
+            x: -boxW / 2, y: -boxH / 2, width: boxW, height: boxH, rx: 2,
+            fill: '#080c0d'
+          });
+          const text = el('text', {
+            x: 0, y: 4.5,
+            fill: ledColor, 'font-size': 11.5, 'font-weight': 800,
+            'font-family': 'var(--font-mono)', 'text-anchor': 'middle'
+          }, label);
+          const badgeRect = el('rect', {
             x: -30, y: 13, width: 60, height: 14, rx: 2,
             fill: '#0b1012', stroke: badgeColor, 'stroke-width': 1.1
-          }));
-          g.appendChild(el('text', {
+          });
+          const badgeText = el('text', {
             x: 0, y: 23,
             fill: badgeColor, 'font-size': 9.5, 'font-weight': 800,
             'text-anchor': 'middle'
-          }, badge));
+          }, badge || '');
+          const hidden = badge ? '' : 'none';
+          if (hidden) {
+            badgeRect.setAttribute('display', 'none');
+            badgeText.setAttribute('display', 'none');
+          }
+          g.appendChild(bezel);
+          g.appendChild(screen);
+          g.appendChild(text);
+          g.appendChild(badgeRect);
+          g.appendChild(badgeText);
+
+          if (this.approachPillGroup && this.approachPillGroup.parentNode === this.layers.trains) {
+            this.layers.trains.insertBefore(g, this.approachPillGroup);
+          } else {
+            this.layers.trains.appendChild(g);
+          }
+
+          rec = { g, bezel, text, badgeRect, badgeText, x, y, frameStroke, ledColor, label, badge, badgeColor };
+          this.trainNodes[tr.id] = rec;
+          return;
         }
 
-        this.layers.trains.appendChild(g);
+        if (rec.x !== x || rec.y !== y) {
+          rec.g.setAttribute('transform', `translate(${x}, ${y})`);
+          rec.x = x;
+          rec.y = y;
+        }
+        if (rec.frameStroke !== frameStroke) {
+          rec.bezel.setAttribute('stroke', frameStroke);
+          rec.frameStroke = frameStroke;
+        }
+        if (rec.ledColor !== ledColor) {
+          rec.text.setAttribute('fill', ledColor);
+          rec.ledColor = ledColor;
+        }
+        if (rec.label !== label) {
+          rec.text.textContent = label;
+          rec.label = label;
+        }
+        if (rec.badge !== badge || rec.badgeColor !== badgeColor) {
+          if (badge) {
+            if (!rec.badge) {
+              rec.badgeRect.removeAttribute('display');
+              rec.badgeText.removeAttribute('display');
+            }
+            if (rec.badgeColor !== badgeColor) {
+              rec.badgeRect.setAttribute('stroke', badgeColor);
+              rec.badgeText.setAttribute('fill', badgeColor);
+              rec.badgeColor = badgeColor;
+            }
+            if (rec.badge !== badge) {
+              rec.badgeText.textContent = badge;
+            }
+          } else if (rec.badge) {
+            rec.badgeRect.setAttribute('display', 'none');
+            rec.badgeText.setAttribute('display', 'none');
+          }
+          rec.badge = badge;
+        }
       });
 
-      // Render Approach-Locking countdown pills above signals so they are never occluded
-      approachLockPills.forEach((pill) => {
-        const pillG = el('g');
-        pillG.appendChild(el('rect', {
-          x: pill.x - 46, y: pill.y + 8, width: 92, height: 17, rx: 3,
-          fill: '#451a03', stroke: '#fbbf24', 'stroke-width': 1.2
-        }));
-        pillG.appendChild(el('text', {
-          x: pill.x, y: pill.y + 19.5,
-          fill: '#fef08a', 'font-size': 9.5, 'font-weight': 800,
-          'font-family': 'var(--font-mono)', 'text-anchor': 'middle'
-        }, `⏱接近鎖錠 ${pill.sec}s`));
-        this.layers.trains.appendChild(pillG);
+      Object.keys(this.trainNodes).forEach((tid) => {
+        if (!seenTrainIds.has(tid)) {
+          const rec = this.trainNodes[tid];
+          if (rec && rec.g && rec.g.parentNode) rec.g.parentNode.removeChild(rec.g);
+          delete this.trainNodes[tid];
+        }
       });
+
+      // Render Approach-Locking countdown pills in dedicated group (only when changed)
+      const pills = this.cachedApproachPills || [];
+      const pillsKey = pills.map((p) => `${p.x},${p.y}:${p.sec}`).join('|');
+      if (pillsKey !== this.cache.approachPillsKey) {
+        this.cache.approachPillsKey = pillsKey;
+        if (!this.approachPillGroup || this.approachPillGroup.parentNode !== this.layers.trains) {
+          this.approachPillGroup = el('g', { 'data-role': 'approach-pills' });
+          this.layers.trains.appendChild(this.approachPillGroup);
+        }
+        this.approachPillGroup.innerHTML = '';
+        pills.forEach((pill) => {
+          const pillG = el('g');
+          pillG.appendChild(el('rect', {
+            x: pill.x - 46, y: pill.y + 8, width: 92, height: 17, rx: 3,
+            fill: '#451a03', stroke: '#fbbf24', 'stroke-width': 1.2
+          }));
+          pillG.appendChild(el('text', {
+            x: pill.x, y: pill.y + 19.5,
+            fill: '#fef08a', 'font-size': 9.5, 'font-weight': 800,
+            'font-family': 'var(--font-mono)', 'text-anchor': 'middle'
+          }, `⏱接近鎖錠 ${pill.sec}s`));
+          this.approachPillGroup.appendChild(pillG);
+        });
+      }
     }
   }
 
