@@ -16,6 +16,7 @@ window.Interlocking = (function () {
       });
 
       this.occupancy = {};
+      this.occupancyDirs = {};
       Object.keys(STATION.TRACKS).forEach((tid) => {
         this.occupancy[tid] = [];
       });
@@ -31,10 +32,27 @@ window.Interlocking = (function () {
       return !!(this.occupancy[trackId] && this.occupancy[trackId].length > 0);
     }
 
-    setOccupancy(occupancyMap) {
+    setOccupancy(occupancyMap, occupancyDirMap) {
+      this.occupancyDirs = {};
       Object.keys(this.occupancy).forEach((tid) => {
         this.occupancy[tid] = occupancyMap[tid] ? [...occupancyMap[tid]] : [];
+        if (this.occupancy[tid].length > 0 && occupancyDirMap && occupancyDirMap[tid]) {
+          this.occupancyDirs[tid] = occupancyDirMap[tid];
+        }
       });
+      this.syncSignalAspects();
+    }
+
+    isTrackOccupiedByExiting(trackId, depDir) {
+      if (!this.isTrackOccupied(trackId)) return false;
+      if (this.occupancyDirs[trackId]) {
+        return this.occupancyDirs[trackId] === depDir;
+      }
+      // If direction is unknown, treat exit-only outer tracks (no home route originating from them) as exiting occupancy
+      const hasHomeFrom = Object.values(STATION.ROUTES).some(
+        (r) => r.kind === 'home' && r.fromTrack === trackId
+      );
+      return !hasHomeFrom;
     }
 
     getActiveRouteForSignal(signalId) {
@@ -188,7 +206,17 @@ window.Interlocking = (function () {
         }
       }
 
-      // 3. Check track occupancy on lockedTracks (calling-on mode allows ONLY the designated coupling destination track)
+      // 3. Reject opposing home route while an exiting train still occupies the outer AT/BT block
+      if (route.kind === 'home' && this.isTrackOccupied(route.fromTrack) &&
+          this.occupancyDirs[route.fromTrack] && this.occupancyDirs[route.fromTrack] !== route.dir) {
+        return {
+          ok: false,
+          reason: `【閉そく方向鎖錠】${STATION.TRACKS[route.fromTrack].name}を進出中の列車が在線中のため、${route.name}は構成できません。`,
+          conflictTrack: route.fromTrack
+        };
+      }
+
+      // 4. Check track occupancy on lockedTracks (calling-on mode allows ONLY the designated coupling destination track)
       for (const tid of route.lockedTracks) {
         if (allowOccDest && tid === allowOccDest) continue;
         if (this.isTrackOccupied(tid)) {
@@ -287,8 +315,20 @@ window.Interlocking = (function () {
           this.signals[sigId] = 'R';
           return;
         }
-        const sig = STATION.SIGNALS[sigId];
         const route = active.route;
+        const hasLockedOcc = route.lockedTracks.some((tid) => {
+          if (active.isCallingOn && tid === route.destTrack) return false;
+          return this.isTrackOccupied(tid);
+        });
+        const hasOpposingExit = route.kind === 'home' &&
+          this.isTrackOccupied(route.fromTrack) &&
+          this.occupancyDirs[route.fromTrack] &&
+          this.occupancyDirs[route.fromTrack] !== route.dir;
+        if (hasLockedOcc || hasOpposingExit) {
+          this.signals[sigId] = 'R';
+          return;
+        }
+        const sig = STATION.SIGNALS[sigId];
         // Calling-on signal (誘導信号現示) -> 'C'
         if (active.isCallingOn) {
           this.signals[sigId] = 'C';
@@ -429,6 +469,19 @@ window.Interlocking = (function () {
             ok: false,
             reason: `【転てつ器進路鎖錠】開通中の進路（${active.route.name}）により鎖錠中のため、${to.name}は単独転換できません。`,
             conflictTrack: to.track
+          };
+        }
+      }
+
+      // Lock turnouts on the feeding throat while an exiting train occupies the outer AT approach/exit block
+      for (const r of Object.values(STATION.ROUTES)) {
+        if (r.kind === 'departure' && r.throatTrack === to.track &&
+            STATION.TRACKS[r.destTrack] && STATION.TRACKS[r.destTrack].isApproach &&
+            this.isTrackOccupiedByExiting(r.destTrack, r.dir)) {
+          return {
+            ok: false,
+            reason: `【進出在線鎖錠】${STATION.TRACKS[r.destTrack].name}に列車が進出在線中のため、${to.name}は単独転換できません。`,
+            conflictTrack: r.destTrack
           };
         }
       }

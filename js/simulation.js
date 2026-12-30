@@ -222,6 +222,7 @@ window.Simulation = (function () {
 
     syncOccupancy() {
       const occ = {};
+      const occDirs = {};
       Object.keys(STATION.TRACKS).forEach((tid) => { occ[tid] = []; });
 
       for (const tr of this.trains) {
@@ -231,6 +232,10 @@ window.Simulation = (function () {
         const add = (tid) => {
           if (tid && occ[tid] && !occ[tid].includes(tr.id)) {
             occ[tid].push(tr.id);
+            const tObj = STATION.TRACKS[tid];
+            if (tObj && (tObj.isApproach || tObj.isBlock)) {
+              occDirs[tid] = tr.dir;
+            }
           }
         };
 
@@ -272,7 +277,7 @@ window.Simulation = (function () {
         }
       }
 
-      this.interlocking.setOccupancy(occ);
+      this.interlocking.setOccupancy(occ, occDirs);
     }
 
     updateTrain(tr, dt, dtClock) {

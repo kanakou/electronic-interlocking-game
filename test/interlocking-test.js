@@ -700,6 +700,104 @@ console.log('\n=== 6. 誘導信号＆連結（併合・機関車連結）テス�
   }
 }
 
+console.log('\n=== 7. AT（接近・進出先区間）在線・進出時の鎖錠テスト ===');
+{
+  // 7a. Stage 1 AT1 occupied by exiting train (dir: 'L'): block departure, opposing home, and manual turnout throw
+  STATION.setStage('stage1');
+  const il = new Interlocking();
+  il.reset();
+  il.setOccupancy({ AT1: ['212M'] }, { AT1: 'L' });
+  if (il.setRoute('4L-UP').ok || il.signals['4L'] !== 'R') {
+    failures.push('[at-lock] Stage 1 AT1進出在線中に出発4L-UPが構成できました');
+  }
+  if (il.setRoute('1R-1T').ok || il.setRoute('1R-2T').ok || il.signals['1R'] !== 'R') {
+    failures.push('[at-lock] Stage 1 AT1進出在線中に対向場内1Rが構成できました');
+  }
+  if (il.toggleTurnoutManual('11').ok) {
+    failures.push('[at-lock] Stage 1 AT1進出在線中に11号転てつ器が単独転換できました');
+  }
+  // Clear AT1 -> routes and turnout throw succeed again
+  il.setOccupancy({}, {});
+  if (!il.setRoute('1R-1T').ok) {
+    failures.push('[at-lock] Stage 1 AT1在線解消後に1R-1Tが構成できません');
+  }
+  il.cancelRouteBySignal('1R');
+  if (!il.setRoute('4L-UP').ok) {
+    failures.push('[at-lock] Stage 1 AT1在線解消後に4L-UPが構成できません');
+  }
+  il.cancelRouteBySignal('4L');
+  if (!il.toggleTurnoutManual('11').ok) {
+    failures.push('[at-lock] Stage 1 AT1在線解消後に11号転てつ器が単独転換できません');
+  }
+
+  // 7b. Stage 1 AT1 occupied by approaching train (dir: 'R'): block departure, ALLOW home entry
+  il.reset();
+  il.setOccupancy({ AT1: ['101M'] }, { AT1: 'R' });
+  if (il.setRoute('4L-UP').ok) {
+    failures.push('[at-lock] Stage 1 AT1接近在線中に出発4L-UPが構成できました');
+  }
+  const homeOk = il.setRoute('1R-1T');
+  if (!homeOk.ok || il.signals['1R'] !== 'Y') {
+    failures.push(`[at-lock] Stage 1 AT1接近在線中に場内1R-1Tが構成できませんでした: ${JSON.stringify(homeOk)}`);
+  }
+
+  // 7c. Stage 3 AT2D (exit-only outer block): block departure and manual turnout throw on feeding throat
+  STATION.setStage('stage3');
+  il.reset();
+  il.setOccupancy({ AT2D: ['101M'] });
+  if (il.setRoute('3R-DOWN').ok) {
+    failures.push('[at-lock] Stage 3 AT2D進出在線中に出発3R-DOWNが構成できました');
+  }
+  if (il.toggleTurnoutManual('12').ok) {
+    failures.push('[at-lock] Stage 3 AT2D進出在線中に12号転てつ器が単独転換できました');
+  }
+  il.setOccupancy({});
+  if (!il.setRoute('3R-DOWN').ok) {
+    failures.push('[at-lock] Stage 3 AT2D在線解消後に3R-DOWNが構成できません');
+  }
+  il.cancelRouteBySignal('3R');
+  if (!il.toggleTurnoutManual('12').ok) {
+    failures.push('[at-lock] Stage 3 AT2D在線解消後に12号転てつ器が単独転換できません');
+  }
+
+  // 7d. End-to-end simulation check: exiting_block on AT1 keeps lock active until train clears AT1
+  const simAt = new Simulation(il, {});
+  simAt.reset('noon', 'stage1');
+  simAt.speed = 4;
+  const upTr = simAt.trains.find((t) => t.dir === 'L');
+  let sawExitingLocked = false;
+  let sawClearedUnlocked = false;
+  if (upTr) {
+    // Place train directly into departing_throat -> exiting_block on AT1
+    upTr.state = 'exiting_block';
+    upTr.currentTrack = 'AT1';
+    upTr.activeExitThroat = '11T';
+    upTr.activeNextBlock = 'AT1';
+    upTr.assignedTrack = '2T';
+    upTr.progress = 0.5;
+    simAt.syncOccupancy();
+    if (il.isTrackOccupied('AT1') &&
+        !il.setRoute('1R-1T').ok &&
+        !il.setRoute('4L-UP').ok &&
+        !il.toggleTurnoutManual('11').ok) {
+      sawExitingLocked = true;
+    }
+    // Advance until exiting_block completes
+    for (let i = 0; i < 60 && upTr.state !== 'completed'; i++) simAt.step(0.25);
+    if (upTr.state === 'completed' && !il.isTrackOccupied('AT1')) {
+      if (il.setRoute('1R-1T').ok) {
+        il.cancelRouteBySignal('1R');
+        if (il.toggleTurnoutManual('11').ok) sawClearedUnlocked = true;
+      }
+    }
+  }
+  if (!sawExitingLocked || !sawClearedUnlocked) {
+    failures.push(`[at-lock-sim] exiting_block中の鎖錠(${sawExitingLocked})または進出完了後の解除(${sawClearedUnlocked})に失敗しました`);
+  } else {
+    console.log('  PASS: AT接近・進出区間の在線方向鎖錠（場内・出発・単独転換・動的現示）と解消後復帰を確認');
+  }
+}
+
 if (failures.length > 0) {
   console.error('\n❌ テスト失敗:');
   for (const f of failures) {
