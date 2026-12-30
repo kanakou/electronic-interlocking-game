@@ -535,7 +535,12 @@ console.log('\n=== 5. 全ステージ幾何学的平面交差・同時開通禁�
 
 console.log('\n=== 6. 誘導信号＆連結（併合・機関車連結）テスト ===');
 {
-  // 6a. Normal routing into occupied track is STILL rejected; calling-on allows ONLY designated track and shows 'C'
+  // 6a. Calling-on interlocking checks:
+  //     - Normal routing into occupied track is rejected
+  //     - Calling-on waits for turnout throw (stays R until ready), then shows C and locks turnout
+  //     - Intermediate/throat occupancy is rejected
+  //     - Conflicting route / approach-locking / same-track departure is rejected
+  //     - Non-home / outer-block calling-on is rejected
   STATION.setStage('stage4');
   const il = new Interlocking();
   il.reset();
@@ -544,9 +549,72 @@ console.log('\n=== 6. 誘導信号＆連結（併合・機関車連結）テス�
     failures.push('[coupling] 通常操作で在線中の4Tへ開通してしまいました');
   }
   const cRes = il.setRoute('12L-4T', { callingOn: true, allowOccupiedDest: '4T' });
-  il.tickTurnouts(1);
-  if (!cRes.ok || il.signals['12L'] !== 'C') {
-    failures.push(`[coupling] 誘導信号での12L-4T開通または現示Cに失敗: ${JSON.stringify(cRes)} sig=${il.signals['12L']}`);
+  if (!cRes.ok || il.signals['12L'] !== 'R' || il.isRouteReady('12L-4T')) {
+    failures.push(`[coupling] 誘導信号12L-4Tが転てつ器転換中にR待機しませんでした: sig=${il.signals['12L']}, ready=${il.isRouteReady('12L-4T')}`);
+  }
+  if (il.toggleTurnoutManual('23').ok) {
+    failures.push('[coupling] 誘導進路12L-4T開通中に23号転てつ器が単独転換できてしまいました');
+  }
+  il.tickTurnouts(0.4);
+  if (il.signals['12L'] !== 'R') {
+    failures.push(`[coupling] 誘導信号12L-4Tが0.4秒時点で早すぎに現示されました: sig=${il.signals['12L']}`);
+  }
+  il.tickTurnouts(0.4);
+  if (il.signals['12L'] !== 'C' || !il.isRouteReady('12L-4T')) {
+    failures.push(`[coupling] 誘導信号12L-4Tが転換完了後に現示Cになりませんでした: sig=${il.signals['12L']}`);
+  }
+
+  // Intermediate / throat track occupancy MUST still be rejected
+  il.reset();
+  il.setOccupancy({ '4T': ['1202M'], '15T': ['BLOCKER'] });
+  if (il.setRoute('12L-4T', { callingOn: true, allowOccupiedDest: '4T' }).ok) {
+    failures.push('[coupling] 途中てこ区間(15T)在線中に誘導信号12L-4Tが開通してしまいました');
+  }
+
+  STATION.setStage('stage5');
+  il.reset();
+  il.setOccupancy({ ST1: ['STOCK'], '14T': ['BLOCKER'] });
+  if (il.setRoute('14L-ST1', { callingOn: true, allowOccupiedDest: 'ST1' }).ok) {
+    failures.push('[coupling] 途中区間(14T)在線中に誘導信号14L-ST1が開通してしまいました');
+  }
+
+  // Conflicting active route & approach-locking exclusion
+  STATION.setStage('stage4');
+  il.reset();
+  il.setRoute('2L-4T');
+  il.setOccupancy({ '4T': ['1202M'] });
+  if (il.setRoute('12L-4T', { callingOn: true, allowOccupiedDest: '4T' }).ok) {
+    failures.push('[coupling] 競合進路(2L-4T)開通中に誘導信号12L-4Tが開通してしまいました');
+  }
+  il.reset();
+  il.setOccupancy({ AT2U: ['APP'] });
+  il.setRoute('2L-4T');
+  il.cancelRouteBySignal('2L'); // enters approach-locking countdown
+  il.setOccupancy({ AT2U: ['APP'], '4T': ['1202M'] });
+  if (il.setRoute('12L-4T', { callingOn: true, allowOccupiedDest: '4T' }).ok) {
+    failures.push('[coupling] 接近鎖錠中(2L-4T)に誘導信号12L-4Tが開通してしまいました');
+  }
+
+  // Same-track departure (4L-UP) cannot coexist with calling-on entry into 4T
+  il.reset();
+  il.setRoute('4L-UP');
+  il.setOccupancy({ '4T': ['1202M'] });
+  if (il.setRoute('12L-4T', { callingOn: true, allowOccupiedDest: '4T' }).ok) {
+    failures.push('[coupling] 同一番線出発(4L-UP)開通中に誘導信号12L-4Tが開通してしまいました');
+  }
+  // Reverse order: calling-on entry first, then departure from 4T
+  il.reset();
+  il.setOccupancy({ '4T': ['1202M'] });
+  const cFirst = il.setRoute('12L-4T', { callingOn: true, allowOccupiedDest: '4T' });
+  if (!cFirst.ok || il.setRoute('4L-UP').ok) {
+    failures.push('[coupling] 誘導信号12L-4T開通中に同一番線出発(4L-UP)が開通してしまいました');
+  }
+
+  // Non-home / outer-block calling-on MUST be rejected
+  il.reset();
+  il.setOccupancy({ AT1U: ['OCC'] });
+  if (il.setRoute('8L-UP', { callingOn: true, allowOccupiedDest: 'AT1U' }).ok) {
+    failures.push('[coupling] 場内以外/閉そく区間(8L-UP/AT1U)で誘導信号が開通してしまいました');
   }
 
   // 6b. Stage 4 noon end-to-end coupling (1202M + 704M -> 1202M(併合))

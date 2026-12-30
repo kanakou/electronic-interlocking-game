@@ -57,7 +57,19 @@ window.Interlocking = (function () {
       const route = STATION.ROUTES[routeId];
       if (!route) return { ok: false, reason: '指定された進路が存在しません。' };
       const opts = options || {};
-      const allowOccDest = (opts.callingOn && opts.allowOccupiedDest === route.destTrack) ? route.destTrack : null;
+      const destObj = STATION.TRACKS[route.destTrack];
+      if (opts.callingOn) {
+        if (route.kind !== 'home' || !destObj || destObj.isThroat || destObj.isApproach || destObj.isBlock) {
+          return {
+            ok: false,
+            reason: `【誘導不可】誘導信号は着発線への進入進路のみ構成できます（${route.name}は対象外）。`,
+            conflictTrack: route.destTrack
+          };
+        }
+      }
+      const allowOccDest = (opts.callingOn && (!opts.allowOccupiedDest || opts.allowOccupiedDest === route.destTrack))
+        ? route.destTrack
+        : null;
 
       // 1. Same signal already active
       const existingSameSig = this.getActiveRouteForSignal(route.signal);
@@ -152,6 +164,24 @@ window.Interlocking = (function () {
           return {
             ok: false,
             reason: `【単線閉そく鎖錠】対向の出発進路（${other.name}）が開通中のため、${route.name}は構成できません。`,
+            conflictTrack: route.fromTrack,
+            conflictRoute: other.id
+          };
+        }
+
+        // Calling-on entry into an occupied track cannot coexist with any departure route from that track
+        if (opts.callingOn && other.kind === 'departure' && other.fromTrack === route.destTrack) {
+          return {
+            ok: false,
+            reason: `【誘導競合鎖錠】${STATION.TRACKS[route.destTrack].name}から出発進路（${other.name}）が開通中のため、誘導進路（${route.name}）は構成できません。`,
+            conflictTrack: route.destTrack,
+            conflictRoute: other.id
+          };
+        }
+        if (active.isCallingOn && route.kind === 'departure' && route.fromTrack === other.destTrack) {
+          return {
+            ok: false,
+            reason: `【誘導競合鎖錠】${STATION.TRACKS[route.fromTrack].name}へ誘導進路（${other.name}）が開通中のため、出発進路（${route.name}）は構成できません。`,
             conflictTrack: route.fromTrack,
             conflictRoute: other.id
           };
