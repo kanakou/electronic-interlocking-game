@@ -306,10 +306,12 @@ console.log('\n=== 4. 多現示（注意Y/進行G/入換W）＆ 接近鎖錠（�
   // 4b. Diverging route (1R-2T) shows Y while 5R is red, then upgrades to G once 5R-DOWN is cleared
   il.reset();
   il.setRoute('1R-2T');
+  il.tickTurnouts(1);
   if (il.signals['1R'] !== 'Y') {
     failures.push(`[aspect] Stage 1 分岐側場内(1R-2T・出発赤)がYになりませんでした: 1R=${il.signals['1R']}`);
   }
   il.setRoute('5R-DOWN');
+  il.tickTurnouts(1);
   if (il.signals['1R'] !== 'G' || il.signals['5R'] !== 'G') {
     failures.push(`[aspect] Stage 1 分岐側進路(1R-2T/5R-DOWN)が出発開通後にGになりませんでした: 1R=${il.signals['1R']}, 5R=${il.signals['5R']}`);
   }
@@ -339,11 +341,13 @@ console.log('\n=== 4. 多現示（注意Y/進行G/入換W）＆ 接近鎖錠（�
   STATION.setStage('stage5');
   il.reset();
   const rs = il.setRoute('13R-HD1');
+  il.tickTurnouts(1);
   if (!rs.ok || il.signals['13R'] !== 'W') {
     failures.push(`[shunt-aspect] Stage 5 入換信号機13RがW(白)になりませんでした: ${il.signals['13R']}`);
   }
   il.reset();
   const r5h = il.setRoute('5R-HD1');
+  il.tickTurnouts(1);
   if (!r5h.ok || il.signals['5R'] !== 'W') {
     failures.push(`[shunt-aspect] Stage 5 兼用入換進路5R-HD1がW(白)になりませんでした: ${il.signals['5R']}`);
   }
@@ -358,6 +362,7 @@ console.log('\n=== 4. 多現示（注意Y/進行G/入換W）＆ 接近鎖錠（�
   STATION.setStage('stage6');
   il.reset();
   const r6s = il.setRoute('6L-ST1');
+  il.tickTurnouts(1);
   if (!r6s.ok || il.signals['6L'] !== 'W') {
     failures.push(`[shunt-aspect] Stage 6 兼用入換進路6L-ST1がW(白)になりませんでした: ${il.signals['6L']}`);
   }
@@ -370,6 +375,7 @@ console.log('\n=== 4. 多現示（注意Y/進行G/入換W）＆ 接近鎖錠（�
   }
   il.reset();
   const r35k = il.setRoute('35R-KT3');
+  il.tickTurnouts(1);
   if (!r35k.ok || il.signals['35R'] !== 'W') {
     failures.push(`[shunt-aspect] Stage 6 兼用入換進路35R-KT3がW(白)になりませんでした: ${il.signals['35R']}`);
   }
@@ -379,6 +385,90 @@ console.log('\n=== 4. 多現示（注意Y/進行G/入換W）＆ 接近鎖錠（�
   il.cancelRouteBySignal('35R');
   if (il.signals['35R'] !== 'R' || !il.checkRoute('38L-K2T').ok) {
     failures.push('[shunt-lock] Stage 6 35R-KT3取消後に復位・解錠されませんでした');
+  }
+
+  // 4e. Turnout throw delay & simulation time / speed / pause integration
+  STATION.setStage('stage1');
+  il.reset();
+  const thrHome = il.setRoute('1R-2T');
+  if (!thrHome.ok || il.signals['1R'] !== 'R' || !il.isTurnoutMoving('11') || il.isRouteReady('1R-2T')) {
+    failures.push(`[turnout-wait] 1R-2T転換中はRかつ未完了であるべき: sig=${il.signals['1R']}, moving=${il.isTurnoutMoving('11')}, ready=${il.isRouteReady('1R-2T')}`);
+  }
+  il.tickTurnouts(0.4);
+  if (il.signals['1R'] !== 'R' || il.isRouteReady('1R-2T')) {
+    failures.push(`[turnout-wait] 0.4秒経過時点で早すぎに現示されました: sig=${il.signals['1R']}`);
+  }
+  il.tickTurnouts(0.4);
+  if (il.signals['1R'] !== 'Y' || !il.isRouteReady('1R-2T') || il.isTurnoutMoving('11')) {
+    failures.push(`[turnout-wait] 0.8秒経過後にYになりませんでした: sig=${il.signals['1R']}`);
+  }
+
+  // Already aligned route clears immediately with no wait
+  il.reset();
+  const immRes = il.setRoute('1R-1T');
+  if (!immRes.ok || il.signals['1R'] !== 'Y' || !il.isRouteReady('1R-1T') || immRes.pendingTurnouts.length !== 0) {
+    failures.push(`[turnout-wait] 転換不要の1R-1Tが即座にYになりませんでした: sig=${il.signals['1R']}`);
+  }
+
+  // Manual throw followed immediately by route using that target position stays R until manual throw finishes
+  il.reset();
+  const mRes = il.toggleTurnoutManual('11');
+  if (!mRes.ok || mRes.pos !== 'R' || !il.isTurnoutMoving('11')) {
+    failures.push(`[turnout-wait] 単独転換11号が転換中になりませんでした: ${JSON.stringify(mRes)}`);
+  }
+  const afterManual = il.setRoute('1R-2T');
+  if (!afterManual.ok || il.signals['1R'] !== 'R' || il.isRouteReady('1R-2T')) {
+    failures.push(`[turnout-wait] 単独転換直後の1R-2Tが転換完了前に現示されました: sig=${il.signals['1R']}`);
+  }
+  il.tickTurnouts(0.4);
+  if (il.signals['1R'] !== 'R') {
+    failures.push(`[turnout-wait] 単独転換直後の1R-2Tが0.4秒で早すぎに現示されました: sig=${il.signals['1R']}`);
+  }
+  il.tickTurnouts(0.4);
+  if (il.signals['1R'] !== 'Y' || !il.isRouteReady('1R-2T')) {
+    failures.push(`[turnout-wait] 単独転換完了後に1R-2TがYになりませんでした: sig=${il.signals['1R']}`);
+  }
+
+  // Departure (G) and Shunting (W) also wait in R until throw finishes
+  il.reset();
+  il.setRoute('5R-DOWN');
+  if (il.signals['5R'] !== 'R') {
+    failures.push(`[turnout-wait] 出発5R-DOWNが転換中にRではありません: ${il.signals['5R']}`);
+  }
+  il.tickTurnouts(0.8);
+  if (il.signals['5R'] !== 'G') {
+    failures.push(`[turnout-wait] 出発5R-DOWNが転換完了後にGになりませんでした: ${il.signals['5R']}`);
+  }
+
+  STATION.setStage('stage5');
+  il.reset();
+  il.setRoute('13R-HD1');
+  if (il.signals['13R'] !== 'R') {
+    failures.push(`[turnout-wait] 入換13R-HD1が転換中にRではありません: ${il.signals['13R']}`);
+  }
+  il.tickTurnouts(0.8);
+  if (il.signals['13R'] !== 'W') {
+    failures.push(`[turnout-wait] 入換13R-HD1が転換完了後にWになりませんでした: ${il.signals['13R']}`);
+  }
+
+  // Simulation speed & pause integration
+  const simWait = new Simulation(il, {});
+  simWait.reset('noon', 'stage1');
+  il.setRoute('1R-2T');
+  simWait.paused = true;
+  simWait.step(1.0);
+  if (il.signals['1R'] !== 'R' || !il.isTurnoutMoving('11')) {
+    failures.push(`[turnout-wait-sim] 一時停止中に転換タイマーが進んでしまいました: sig=${il.signals['1R']}`);
+  }
+  simWait.paused = false;
+  simWait.speed = 0.5;
+  simWait.step(1.0); // dtPlay = 0.5s
+  if (il.signals['1R'] !== 'R') {
+    failures.push(`[turnout-wait-sim] 0.5x×1.0s(=0.5s)で早すぎに現示されました: sig=${il.signals['1R']}`);
+  }
+  simWait.step(0.6); // dtPlay = 0.3s (total 0.8s)
+  if (il.signals['1R'] !== 'Y' || !il.isRouteReady('1R-2T')) {
+    failures.push(`[turnout-wait-sim] 0.5x累計0.8s後にYになりませんでした: sig=${il.signals['1R']}`);
   }
 
   if (failures.length === 0) {
@@ -454,6 +544,7 @@ console.log('\n=== 6. 誘導信号＆連結（併合・機関車連結）テス�
     failures.push('[coupling] 通常操作で在線中の4Tへ開通してしまいました');
   }
   const cRes = il.setRoute('12L-4T', { callingOn: true, allowOccupiedDest: '4T' });
+  il.tickTurnouts(1);
   if (!cRes.ok || il.signals['12L'] !== 'C') {
     failures.push(`[coupling] 誘導信号での12L-4T開通または現示Cに失敗: ${JSON.stringify(cRes)} sig=${il.signals['12L']}`);
   }

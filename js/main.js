@@ -3,18 +3,22 @@
 (function () {
   const interlocking = new Interlocking();
 
-  const TURNOUT_MOVE_MS = 750;
-
   const uiState = {
     selectedSignal: null,
     hoverSignal: null,
     cancelMode: false,
     callingOnMode: false,
-    turnoutAnim: {},
-    routeClearingUntil: {},
     ttDockMode: 'normal', // 'normal' | 'min' | 'max'
     activeSideTab: 'timetable' // 'timetable' | 'log'
   };
+
+  function formatAspectLabel(aspect) {
+    if (aspect === 'C') return '誘導現示（低速連結）';
+    if (aspect === 'G') return '進行（青）';
+    if (aspect === 'Y') return '注意（黄）';
+    if (aspect === 'W') return '入換進行（白）';
+    return '停止（赤）';
+  }
 
   // DOM References
   const dom = {
@@ -143,48 +147,25 @@
     onScoreDelta({ label, delta }) {
       showScoreDelta(label, delta);
     },
+    onTurnoutsCompleted(turnoutTick) {
+      if (turnoutTick.clearedRoutes.length > 0) {
+        SOUND.routeSet();
+        if (dom.msgTag.textContent === '転てつ器転換中') {
+          const r = turnoutTick.clearedRoutes[turnoutTick.clearedRoutes.length - 1];
+          const aspectLabel = formatAspectLabel(interlocking.signals[r.signal]);
+          setStatusMessage('ok', interlocking.activeRoutes[r.id]?.isCallingOn ? '誘導信号現示' : '進路開通', `進路「${r.name}」が開通しました。白線点灯・${r.signal} ${aspectLabel}。`);
+        }
+      } else if (turnoutTick.completedTurnouts.length > 0 && dom.msgTag.textContent === '単独転換') {
+        const id = turnoutTick.completedTurnouts[turnoutTick.completedTurnouts.length - 1];
+        const to = STATION.TURNOUTS[id];
+        const posLabel = interlocking.turnouts[id] === 'N' ? '定位（N）' : '反位（R）';
+        setStatusMessage('info', '単独転換完了', `${to ? to.name : `${id}号`}が${posLabel}に転換・鎖錠されました。`);
+      }
+    },
     onShiftComplete(evalData) {
       showResultModal(evalData);
     }
   });
-
-  sim.isRouteVisualReady = (routeId) => {
-    const until = uiState.routeClearingUntil[routeId];
-    return !(until && performance.now() < until);
-  };
-
-  function recordTurnoutTransitions(prevTurnouts, routeId, onDone) {
-    const now = performance.now();
-    const moved = [];
-    Object.keys(interlocking.turnouts).forEach((toId) => {
-      const before = prevTurnouts[toId];
-      const after = interlocking.turnouts[toId];
-      if (before && after && before !== after) {
-        uiState.turnoutAnim[toId] = {
-          from: before,
-          to: after,
-          startMs: now,
-          endMs: now + TURNOUT_MOVE_MS
-        };
-        moved.push(toId);
-      }
-    });
-    if (moved.length > 0) {
-      SOUND.turnoutMove(TURNOUT_MOVE_MS / 1000);
-      if (routeId) {
-        uiState.routeClearingUntil[routeId] = now + TURNOUT_MOVE_MS;
-      }
-      setTimeout(() => {
-        if (routeId && interlocking.activeRoutes[routeId]) {
-          SOUND.routeSet();
-        }
-        if (typeof onDone === 'function') onDone();
-      }, TURNOUT_MOVE_MS);
-    } else if (routeId) {
-      SOUND.routeSet();
-    }
-    return moved;
-  }
 
   const renderer = new Renderer(document.getElementById('interlocking-svg'), {
     onEntranceClick(signalId) {
@@ -448,24 +429,23 @@
         setStatusMessage('error', '誘導信号不可', `【誘導対象なし】${route.destTrack}に連結待ち列車が停車していないため、誘導信号は現示できません。`);
         return;
       }
-      const prevTurnouts = { ...interlocking.turnouts };
       const result = interlocking.setRoute(route.id, opts);
       if (result.ok) {
         SOUND.knobTurn();
-        const aspectLabel = result.aspect === 'C' ? '誘導進行（連結進入）' : result.aspect === 'G' ? '進行（青）' : result.aspect === 'Y' ? '注意（黄）' : '入換進行（白）';
-        const moved = recordTurnoutTransitions(prevTurnouts, route.id, () => {
-          if (interlocking.activeRoutes[route.id] && dom.msgTag.textContent === '転てつ器転換中') {
-            setStatusMessage('ok', isCallingOn ? '誘導信号現示' : '信号反位', `${sigId}てこ反位・進路「${route.name}」が開通しました（${sigId} ${aspectLabel}）。`);
-          }
-        });
         uiState.selectedSignal = null;
         if (isCallingOn) setCallingOnMode(false);
-        if (moved.length > 0) {
-          setStatusMessage('ok', '転てつ器転換中', `${sigId}てこ反位：転てつ器（${moved.map((id) => `${id}号`).join('・')}）転換中… 鎖錠完了後に${aspectLabel}になります。`);
-        } else {
-          setStatusMessage('ok', isCallingOn ? '誘導信号現示' : '信号反位', `${sigId}てこを反位にし、${isCallingOn ? '誘導進路' : '構成済み進路'}「${route.name}」が開通しました（${sigId} ${aspectLabel}）。`);
+        if (result.movedTurnouts.length > 0) {
+          SOUND.turnoutMove(interlocking.turnoutMoveDuration / (sim.speed || 1));
         }
-        addLog(TIMETABLE.formatClock(sim.simTime), 'ok', `【${isCallingOn ? '誘導てこ反位' : 'てこ反位'}】${sigId}を反位にし、${route.name}を開通（${sigId} ${aspectLabel}）。`);
+        if (result.pendingTurnouts.length > 0) {
+          setStatusMessage('ok', '転てつ器転換中', `${sigId}てこ反位：転てつ器（${result.pendingTurnouts.map((id) => `${id}号`).join('・')}）転換中… 鎖錠完了後に信号が現示されます。`);
+          addLog(TIMETABLE.formatClock(sim.simTime), 'ok', `【${isCallingOn ? '誘導てこ反位' : 'てこ反位'}】${sigId}を反位にし、${route.name}を指令（転てつ器転換中）。`);
+        } else {
+          SOUND.routeSet();
+          const aspectLabel = formatAspectLabel(result.aspect);
+          setStatusMessage('ok', isCallingOn ? '誘導信号現示' : '信号反位', `${sigId}てこを反位にし、${isCallingOn ? '誘導進路' : '構成済み進路'}「${route.name}」が開通しました（${sigId} ${aspectLabel}）。`);
+          addLog(TIMETABLE.formatClock(sim.simTime), 'ok', `【${isCallingOn ? '誘導てこ反位' : 'てこ反位'}】${sigId}を反位にし、${route.name}を開通（${sigId} ${aspectLabel}）。`);
+        }
       } else {
         SOUND.lockedError();
         sim.recordLockError();
@@ -483,16 +463,11 @@
 
   function handleTurnoutKnobClick(turnoutId) {
     if (guardPausedHardMode()) return;
-    const prevTurnouts = { ...interlocking.turnouts };
     const res = interlocking.toggleTurnoutManual(turnoutId);
     if (res.ok) {
       SOUND.knobTurn();
+      SOUND.turnoutMove(interlocking.turnoutMoveDuration / (sim.speed || 1));
       const posLabel = res.pos === 'N' ? '定位（N）' : '反位（R）';
-      recordTurnoutTransitions(prevTurnouts, null, () => {
-        if (dom.msgTag.textContent === '単独転換') {
-          setStatusMessage('info', '単独転換完了', `${res.turnout.name}が${posLabel}に転換・鎖錠されました。`);
-        }
-      });
       setStatusMessage('info', '単独転換', `${res.turnout.name}を${posLabel}へ転換中…`);
       addLog(TIMETABLE.formatClock(sim.simTime), 'info', `【転てつ器単独操作】${res.turnout.name}を${posLabel}に転換。`);
     } else {
@@ -513,7 +488,6 @@
   }
 
   function updateLeverDesk() {
-    const now = performance.now();
     // Sync Red Signal Levers (L / N / R)
     Object.values(signalLeverNodes).forEach((node) => {
       const { lvr } = node;
@@ -522,8 +496,8 @@
 
       const activeL = lvr.leftSig && interlocking.getActiveRouteForSignal(lvr.leftSig);
       const activeR = lvr.rightSig && interlocking.getActiveRouteForSignal(lvr.rightSig);
-      const clearingL = activeL && uiState.routeClearingUntil[activeL.route.id] && now < uiState.routeClearingUntil[activeL.route.id];
-      const clearingR = activeR && uiState.routeClearingUntil[activeR.route.id] && now < uiState.routeClearingUntil[activeR.route.id];
+      const clearingL = !!(activeL && !interlocking.isRouteReady(activeL.route.id));
+      const clearingR = !!(activeR && !interlocking.isRouteReady(activeR.route.id));
       const selL = lvr.leftSig && uiState.selectedSignal === lvr.leftSig;
       const selR = lvr.rightSig && uiState.selectedSignal === lvr.rightSig;
 
@@ -551,8 +525,7 @@
     // Sync Black Turnout Knobs (both N/R lamps go dark while point machine is throwing!)
     Object.entries(turnoutKnobNodes).forEach(([toId, node]) => {
       const pos = interlocking.turnouts[toId] || 'N';
-      const anim = uiState.turnoutAnim[toId];
-      const moving = !!(anim && now < anim.endMs);
+      const moving = interlocking.isTurnoutMoving(toId);
       node.handle.style.transform = `rotate(${pos === 'N' ? -45 : 45}deg)`;
       node.lampN.className = 'knob-jewel' + (!moving && pos === 'N' ? ' lit-white' : '');
       node.lampR.className = 'knob-jewel' + (!moving && pos === 'R' ? ' lit-amber' : '');
@@ -643,7 +616,6 @@
       return;
     }
 
-    const prevTurnouts = { ...interlocking.turnouts };
     let routeOpts = null;
     if (uiState.callingOnMode) {
       if (!sim.canCallingOnDest(route.destTrack)) {
@@ -658,19 +630,19 @@
     const result = interlocking.setRoute(route.id, routeOpts);
     if (result.ok) {
       if (uiState.callingOnMode) setCallingOnMode(false);
-      const aspectLabel = result.aspect === 'C' ? '誘導現示（低速連結）' : result.aspect === 'G' ? '進行（青）' : result.aspect === 'Y' ? '注意（黄）' : '入換進行（白）';
-      const moved = recordTurnoutTransitions(prevTurnouts, route.id, () => {
-        if (interlocking.activeRoutes[route.id] && dom.msgTag.textContent === '転てつ器転換中') {
-          setStatusMessage('ok', '進路開通', `進路「${route.name}」が開通しました。白線点灯・${route.signal} ${aspectLabel}。`);
-        }
-      });
       uiState.selectedSignal = null;
-      if (moved.length > 0) {
-        setStatusMessage('ok', '転てつ器転換中', `転てつ器（${moved.map((id) => `${id}号`).join('・')}）転換中… 鎖錠完了後に「${route.name}」が${aspectLabel}になります。`);
-      } else {
-        setStatusMessage('ok', '進路開通', `進路「${route.name}」を構成しました。白線点灯・${route.signal} ${aspectLabel}。`);
+      if (result.movedTurnouts.length > 0) {
+        SOUND.turnoutMove(interlocking.turnoutMoveDuration / (sim.speed || 1));
       }
-      addLog(TIMETABLE.formatClock(sim.simTime), 'ok', `【進路構成】${route.name}を開通（${route.signal} ${aspectLabel}）。`);
+      if (result.pendingTurnouts.length > 0) {
+        setStatusMessage('ok', '転てつ器転換中', `転てつ器（${result.pendingTurnouts.map((id) => `${id}号`).join('・')}）転換中… 鎖錠完了後に「${route.name}」が現示されます。`);
+        addLog(TIMETABLE.formatClock(sim.simTime), 'ok', `【進路構成】${route.name}を指令（転てつ器転換中）。`);
+      } else {
+        SOUND.routeSet();
+        const aspectLabel = formatAspectLabel(result.aspect);
+        setStatusMessage('ok', '進路開通', `進路「${route.name}」を構成しました。白線点灯・${route.signal} ${aspectLabel}。`);
+        addLog(TIMETABLE.formatClock(sim.simTime), 'ok', `【進路構成】${route.name}を開通（${route.signal} ${aspectLabel}）。`);
+      }
     } else {
       SOUND.lockedError();
       sim.recordLockError();
@@ -1094,8 +1066,6 @@
     if (dom.chkHardMode) dom.chkHardMode.checked = sim.hardMode;
     uiState.selectedSignal = null;
     uiState.hoverSignal = null;
-    uiState.turnoutAnim = {};
-    uiState.routeClearingUntil = {};
     setCancelMode(false);
     setCallingOnMode(false);
     applyStageChrome();

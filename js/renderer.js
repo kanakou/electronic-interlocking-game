@@ -541,15 +541,12 @@ window.Renderer = (function () {
       const now = performance.now();
 
       // 1. Update Turnouts (realistic unlit/dark indication during throw, then crisp snap when locked)
-      const turnoutAnim = (uiState && uiState.turnoutAnim) || {};
-      const routeClearingUntil = (uiState && uiState.routeClearingUntil) || {};
-
       Object.entries(this.turnoutNodes).forEach(([id, node]) => {
         const pos = il.turnouts[id] || 'N';
-        const anim = turnoutAnim[id];
-        if (anim && now < anim.endMs) {
+        const moving = il.getTurnoutMovingState(id);
+        if (moving) {
           // Real interlocking panel: indication goes dark (無表示) while point is in transit
-          const prevEnd = anim.from === 'N' ? node.def.normalEnd : node.def.reverseEnd;
+          const prevEnd = moving.from === 'N' ? node.def.normalEnd : node.def.reverseEnd;
           node.blade.setAttribute('x2', prevEnd.x);
           node.blade.setAttribute('y2', prevEnd.y);
           node.blade.setAttribute('stroke', '#556e6c');
@@ -594,8 +591,7 @@ window.Renderer = (function () {
       this.layers.locked.innerHTML = '';
       const approachLockPills = [];
       Object.values(il.activeRoutes).forEach((ar) => {
-        const isThrowing = routeClearingUntil[ar.route.id] && now < routeClearingUntil[ar.route.id];
-        if (isThrowing) return;
+        if (!il.isRouteReady(ar.route.id)) return;
         const pts = ar.route.polyline.map((p) => p.join(',')).join(' ');
         if (ar.approachLockRemaining > 0) {
           this.layers.locked.appendChild(el('polyline', {
@@ -675,9 +671,7 @@ window.Renderer = (function () {
 
       // 5. Update Signal Aspects (Main-line R/Y/G & Shunting R/W) & Highlighting
       Object.entries(this.signalNodes).forEach(([sigId, node]) => {
-        const activeForSig = il.getActiveRouteForSignal(sigId);
-        const isThrowing = activeForSig && routeClearingUntil[activeForSig.route.id] && now < routeClearingUntil[activeForSig.route.id];
-        const aspect = isThrowing ? 'R' : (il.signals[sigId] || 'R');
+        const aspect = il.signals[sigId] || 'R';
         const isSelected = uiState.selectedSignal === sigId || uiState.hoverSignal === sigId;
 
         if (node.isShunt) {

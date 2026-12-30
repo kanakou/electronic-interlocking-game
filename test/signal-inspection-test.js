@@ -187,6 +187,7 @@ for (const stageId of STAGES.ORDER) {
       failures.push(`[試験5:定位現示] ${stageId} ${route.signal}: 定位でRではありません`);
     }
     il.setRoute(route.id);
+    il.tickTurnouts(1);
     const isShunt = (sig && sig.kind === 'shunt') || !!route.isShunt;
     if (isShunt) {
       if (il.signals[route.signal] !== 'W') {
@@ -206,6 +207,7 @@ for (const stageId of STAGES.ORDER) {
         const depRoute = STATION.getRoutesForSignal(depSig.id).find((dr) => il.checkRoute(dr.id).ok);
         if (depRoute) {
           il.setRoute(depRoute.id);
+          il.tickTurnouts(1);
           if (il.signals[route.signal] !== 'G') {
             failures.push(`[試験5:場内進行昇格] ${stageId} ${route.id}+${depRoute.id}: 出発開通後に${route.signal}がG(青)へ昇格しません (${il.signals[route.signal]})`);
           }

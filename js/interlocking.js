@@ -4,11 +4,13 @@
 window.Interlocking = (function () {
   class InterlockingEngine {
     constructor() {
+      this.turnoutMoveDuration = 0.75; // 転てつ器転換時間（シミュレーション秒）
       this.reset();
     }
 
     reset() {
       this.turnouts = {};
+      this.turnoutMoving = {};
       Object.keys(STATION.TURNOUTS).forEach((id) => {
         this.turnouts[id] = 'N';
       });
@@ -187,10 +189,71 @@ window.Interlocking = (function () {
       return { ok: true };
     }
 
+    isTurnoutMoving(turnoutId) {
+      return !!(this.turnoutMoving[turnoutId] && this.turnoutMoving[turnoutId].remaining > 0);
+    }
+
+    getTurnoutMovingState(turnoutId) {
+      return this.turnoutMoving[turnoutId] || null;
+    }
+
+    isRouteReady(routeId) {
+      const route = STATION.ROUTES[routeId];
+      if (!route) return false;
+      return !Object.keys(route.turnouts || {}).some((toId) => this.isTurnoutMoving(toId));
+    }
+
+    startTurnoutMove(toId, nextPos) {
+      const prevPos = this.turnouts[toId] || 'N';
+      if (prevPos === nextPos) return false;
+      this.turnouts[toId] = nextPos;
+      this.turnoutMoving[toId] = {
+        from: prevPos,
+        to: nextPos,
+        remaining: this.turnoutMoveDuration
+      };
+      return true;
+    }
+
+    tickTurnouts(dtPlay) {
+      if (!dtPlay || dtPlay <= 0) {
+        return { completedTurnouts: [], clearedRoutes: [] };
+      }
+
+      const unreadyBefore = new Set();
+      Object.entries(this.activeRoutes).forEach(([routeId, ar]) => {
+        if (ar.signalCleared && !this.isRouteReady(routeId)) {
+          unreadyBefore.add(routeId);
+        }
+      });
+
+      const completedTurnouts = [];
+      Object.entries(this.turnoutMoving).forEach(([toId, st]) => {
+        st.remaining -= dtPlay;
+        if (st.remaining <= 0) {
+          delete this.turnoutMoving[toId];
+          completedTurnouts.push(toId);
+        }
+      });
+
+      const clearedRoutes = [];
+      if (completedTurnouts.length > 0) {
+        this.syncSignalAspects();
+        unreadyBefore.forEach((routeId) => {
+          const ar = this.activeRoutes[routeId];
+          if (ar && ar.signalCleared && this.isRouteReady(routeId)) {
+            clearedRoutes.push(ar.route);
+          }
+        });
+      }
+
+      return { completedTurnouts, clearedRoutes };
+    }
+
     syncSignalAspects() {
       Object.keys(STATION.SIGNALS).forEach((sigId) => {
         const active = this.getActiveRouteForSignal(sigId);
-        if (!active || !active.signalCleared) {
+        if (!active || !active.signalCleared || !this.isRouteReady(active.route.id)) {
           this.signals[sigId] = 'R';
           return;
         }
@@ -209,7 +272,7 @@ window.Interlocking = (function () {
         if (route.kind === 'home') {
           const depSig = STATION.getDepartureSignalFor(route.destTrack, route.dir);
           const depActive = depSig ? this.getActiveRouteForSignal(depSig.id) : null;
-          const depCleared = !!(depActive && depActive.signalCleared);
+          const depCleared = !!(depActive && depActive.signalCleared && this.isRouteReady(depActive.route.id));
           // Home signal shows Yellow ('Y') ONLY when the ahead departure signal is Red; Green ('G') once cleared
           this.signals[sigId] = depCleared ? 'G' : 'Y';
           return;
@@ -225,9 +288,13 @@ window.Interlocking = (function () {
       const opts = options || {};
 
       const route = STATION.ROUTES[routeId];
+      const movedTurnouts = [];
       Object.entries(route.turnouts).forEach(([toId, pos]) => {
-        this.turnouts[toId] = pos;
+        if (this.startTurnoutMove(toId, pos)) {
+          movedTurnouts.push(toId);
+        }
       });
+      const pendingTurnouts = Object.keys(route.turnouts || {}).filter((toId) => this.isTurnoutMoving(toId));
 
       this.activeRoutes[routeId] = {
         route,
@@ -238,7 +305,7 @@ window.Interlocking = (function () {
       };
       this.syncSignalAspects();
 
-      return { ok: true, route, aspect: this.signals[route.signal] };
+      return { ok: true, route, aspect: this.signals[route.signal], movedTurnouts, pendingTurnouts };
     }
 
     cancelRouteBySignal(signalId) {
@@ -337,8 +404,8 @@ window.Interlocking = (function () {
       }
 
       const nextPos = this.turnouts[turnoutId] === 'N' ? 'R' : 'N';
-      this.turnouts[turnoutId] = nextPos;
-      return { ok: true, turnout: to, pos: nextPos };
+      this.startTurnoutMove(turnoutId, nextPos);
+      return { ok: true, turnout: to, pos: nextPos, moving: true };
     }
 
     isApproachLockedForDeparture(approachTrackId) {
