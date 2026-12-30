@@ -34,7 +34,7 @@ jobs:
         continue-on-error: true
         run: node test/interlocking-test.js
 
-      - name: 3. JIS E 3004 信号試験 (signal-inspection-test.js)
+      - name: 3. 信号試験・連動検査（JIS E 3004参考）(signal-inspection-test.js)
         id: signal
         continue-on-error: true
         run: node test/signal-inspection-test.js
@@ -56,7 +56,7 @@ jobs:
             echo "|---|---|"
             echo "| JS構文チェック (\`node --check\`) | $(badge "$SYNTAX_OUTCOME") |"
             echo "| 連動論理回帰＆全35勤務テスト (\`test/interlocking-test.js\`) | $(badge "$IL_OUTCOME") |"
-            echo "| JIS E 3004 信号試験 (\`test/signal-inspection-test.js\`) | $(badge "$SIG_OUTCOME") |"
+            echo "| 信号試験・連動検査（JIS E 3004参考） (\`test/signal-inspection-test.js\`) | $(badge "$SIG_OUTCOME") |"
           } >> "$GITHUB_STEP_SUMMARY"
 
           FAILED=0
