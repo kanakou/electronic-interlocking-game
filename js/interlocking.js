@@ -104,6 +104,25 @@ window.Interlocking = (function () {
           };
         }
 
+        // Opposing home vs departure on the same station track (e.g. 1R->2T vs 7L/4L out of 2T)
+        // Note: Same-direction home into 1T + departure out of 1T IS allowed for smooth through-routing!
+        if (route.kind === 'departure' && other.kind === 'home' && route.fromTrack === other.destTrack && route.dir !== other.dir) {
+          return {
+            ok: false,
+            reason: `【対向進路鎖錠】${STATION.TRACKS[route.fromTrack].name}へ対向の場内進路（${other.name}）が開通中のため、${route.name}は構成できません。`,
+            conflictTrack: route.fromTrack,
+            conflictRoute: other.id
+          };
+        }
+        if (route.kind === 'home' && other.kind === 'departure' && route.destTrack === other.fromTrack && route.dir !== other.dir) {
+          return {
+            ok: false,
+            reason: `【対向進路鎖錠】${STATION.TRACKS[route.destTrack].name}から対向の出発進路（${other.name}）が開通中のため、${route.name}は構成できません。`,
+            conflictTrack: route.destTrack,
+            conflictRoute: other.id
+          };
+        }
+
         // Departure vs opposing-direction home on the same single-track block (AT1 / BT1 / AT2)
         // Note: Same-direction departure into BT1 + home from BT1 IS allowed for smooth through-routing!
         if (route.kind === 'departure' && other.kind === 'home' && route.destTrack === other.fromTrack && route.dir !== other.dir) {

@@ -148,32 +148,30 @@ function chooseHomeRoute(il, tr, leg) {
   const candidates = STATION.getRoutesForSignal(leg.homeSignal);
   if (!candidates.length) return null;
 
-  // Prefer matching track rule (freight/depot vs platform)
-  const sorted = [...candidates].sort((a, b) => {
-    const score = (r) => {
-      const t = STATION.TRACKS[r.destTrack];
-      if (leg.trackRule === 'yard_depot') return r.destTrack === 'ST1' ? 10 : 0;
-      if (leg.trackRule === 'yard_freight') return r.destTrack === 'FT1' ? 10 : 0;
-      if (leg.turnback && leg.turnback.requiredTrack) return r.destTrack === leg.turnback.requiredTrack ? 10 : 0;
-      if (leg.trackRule === 'turnback2') return r.destTrack === '2T' ? 10 : 0;
-      if (leg.trackRule === 'turnback3') return r.destTrack === '3T' ? 10 : 0;
-      if (leg.trackRule === 'freight' || leg.trackRule === 'freight5' || leg.trackRule === 'freight6') {
-        return t && t.isFreight ? 10 : 1;
+  // Prefer matching track rule (freight/depot vs platform) and never route platform trains into dead-end depot tracks
+  const score = (r) => {
+    const t = STATION.TRACKS[r.destTrack];
+    if (leg.trackRule === 'yard_depot') return r.destTrack === 'ST1' ? 10 : -10;
+    if (leg.trackRule === 'yard_freight') return r.destTrack === 'FT1' ? 10 : -10;
+    if (leg.turnback && leg.turnback.requiredTrack) return r.destTrack === leg.turnback.requiredTrack ? 10 : 0;
+    if (leg.trackRule === 'turnback2') return r.destTrack === '2T' ? 10 : 0;
+    if (leg.trackRule === 'turnback3') return r.destTrack === '3T' ? 10 : 0;
+    if (leg.trackRule === 'freight' || leg.trackRule === 'freight5' || leg.trackRule === 'freight6') {
+      return t && t.isFreight ? 10 : 1;
+    }
+    if (t && (t.isFreight || t.isDepot)) return -10;
+    // For trains heading to HD1/ST1/KT3/AT3B on next departure, pick a track that can reach it
+    if (leg.expectedNextBlock) {
+      const depSig = STATION.getDepartureSignalFor(r.destTrack, leg.dir || tr.dir);
+      if (depSig) {
+        const canReach = STATION.getRoutesForSignal(depSig.id).some((dr) => dr.destTrack === leg.expectedNextBlock);
+        if (canReach) return 8;
+        return 0;
       }
-      if (t && (t.isFreight || t.isDepot)) return -10;
-      // For trains heading to HD1/ST1/KT3/AT3B on next departure, pick a track that can reach it
-      if (leg.expectedNextBlock) {
-        const depSig = STATION.getDepartureSignalFor(r.destTrack, leg.dir || tr.dir);
-        if (depSig) {
-          const canReach = STATION.getRoutesForSignal(depSig.id).some((dr) => dr.destTrack === leg.expectedNextBlock);
-          if (canReach) return 8;
-          return 0;
-        }
-      }
-      return 5;
-    };
-    return score(b) - score(a);
-  });
+    }
+    return 5;
+  };
+  const sorted = [...candidates].filter((r) => score(r) >= 0).sort((a, b) => score(b) - score(a));
 
   for (const r of sorted) {
     if (il.checkRoute(r.id).ok) return r;
@@ -333,6 +331,63 @@ console.log('\n=== 4. 多現示（注意Y/進行G/入換W）＆ 接近鎖錠（�
 
   if (failures.length === 0) {
     console.log('  PASS: 多現示（Y→G動的昇格・分岐Y・入換W）および接近鎖錠（10秒時素解錠）を確認');
+  }
+}
+
+console.log('\n=== 5. 全ステージ幾何学的平面交差・同時開通禁止テスト ===');
+{
+  const segsOf = (poly) => {
+    const out = [];
+    for (let i = 0; i < poly.length - 1; i++) out.push([poly[i], poly[i + 1]]);
+    return out;
+  };
+  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const onSeg = (p, a, b) =>
+    Math.min(a[0], b[0]) - 1e-6 <= p[0] && p[0] <= Math.max(a[0], b[0]) + 1e-6 &&
+    Math.min(a[1], b[1]) - 1e-6 <= p[1] && p[1] <= Math.max(a[1], b[1]) + 1e-6;
+  const segIntersects = (a, b, c, d) => {
+    const d1 = cross(c, d, a), d2 = cross(c, d, b), d3 = cross(a, b, c), d4 = cross(a, b, d);
+    if (((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))) return true;
+    if (Math.abs(d1) < 1e-6 && onSeg(a, c, d)) return true;
+    if (Math.abs(d2) < 1e-6 && onSeg(b, c, d)) return true;
+    if (Math.abs(d3) < 1e-6 && onSeg(c, a, b)) return true;
+    if (Math.abs(d4) < 1e-6 && onSeg(d, a, b)) return true;
+    return false;
+  };
+  const polysCross = (p1, p2) => {
+    for (const [a, b] of segsOf(p1)) {
+      for (const [c, d] of segsOf(p2)) {
+        const isEndpointOnly =
+          (a[0] === c[0] && a[1] === c[1]) || (a[0] === d[0] && a[1] === d[1]) ||
+          (b[0] === c[0] && b[1] === c[1]) || (b[0] === d[0] && b[1] === d[1]);
+        if (isEndpointOnly) continue;
+        if (segIntersects(a, b, c, d)) return true;
+      }
+    }
+    return false;
+  };
+
+  let crossingErrors = 0;
+  for (const sid of STAGES.ORDER) {
+    STATION.setStage(sid);
+    const il = new Interlocking();
+    const routes = Object.values(STATION.ROUTES);
+    for (let i = 0; i < routes.length; i++) {
+      for (let j = i + 1; j < routes.length; j++) {
+        const r1 = routes[i], r2 = routes[j];
+        if (!polysCross(r1.polyline, r2.polyline)) continue;
+        il.reset();
+        const s1 = il.setRoute(r1.id);
+        const s2 = il.checkRoute(r2.id);
+        if (s1.ok && s2.ok) {
+          crossingErrors++;
+          failures.push(`[flat-crossing] ${sid}: 平面交差する ${r1.id} と ${r2.id} が同時開通可能です`);
+        }
+      }
+    }
+  }
+  if (crossingErrors === 0) {
+    console.log('  PASS: 全7ステージで平面交差・対向進路の同時開通漏れ 0件を確認');
   }
 }
 
