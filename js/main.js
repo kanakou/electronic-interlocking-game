@@ -12,7 +12,7 @@
     turnoutAnim: {},
     routeClearingUntil: {},
     ttDockMode: 'normal', // 'normal' | 'min' | 'max'
-    logDockMode: 'min' // Start with log collapsed so timetable & wiring board have maximum room
+    activeSideTab: 'timetable' // 'timetable' | 'log'
   };
 
   // DOM References
@@ -55,12 +55,13 @@
     msgTag: document.getElementById('interlock-msg-tag'),
     msgText: document.getElementById('interlock-msg-text'),
     bottomDock: document.getElementById('bottom-dock'),
-    timetableCard: document.getElementById('timetable-card'),
-    logCard: document.getElementById('log-card'),
+    tabTimetable: document.getElementById('tab-timetable'),
+    tabLog: document.getElementById('tab-log'),
+    paneTimetable: document.getElementById('pane-timetable'),
+    paneLog: document.getElementById('pane-log'),
+    logUnreadDot: document.getElementById('log-unread-dot'),
     btnTtMin: document.getElementById('btn-tt-min'),
     btnTtMax: document.getElementById('btn-tt-max'),
-    btnLogMin: document.getElementById('btn-log-min'),
-    btnLogMax: document.getElementById('btn-log-max'),
     timetableTitle: document.getElementById('timetable-title'),
     timetableMeta: document.getElementById('timetable-meta'),
     thCol4: document.getElementById('th-col4'),
@@ -114,6 +115,9 @@
     // Keep log tidy (max 80 entries)
     while (dom.logList.children.length > 80) {
       dom.logList.removeChild(dom.logList.lastChild);
+    }
+    if ((level === 'warn' || level === 'error') && uiState.activeSideTab !== 'log' && dom.logUnreadDot) {
+      dom.logUnreadDot.hidden = false;
     }
   }
 
@@ -420,23 +424,34 @@
       return;
     }
 
-    // If current turnout positions uniquely match a route for sigId, clear the signal directly when safe
+    // Open directly if turnouts uniquely match a route OR if this signal only has 1 possible route (e.g. 4L, 3R, 6L, 8L)
     const candidates = STATION.getRoutesForSignal(sigId);
     const matchedRoutes = candidates.filter((r) => {
       const req = r.turnouts || {};
       return Object.entries(req).every(([toId, pos]) => interlocking.turnouts[toId] === pos);
     });
+    const targetRoute = matchedRoutes.length === 1
+      ? matchedRoutes[0]
+      : (candidates.length === 1 ? candidates[0] : null);
 
-    if (matchedRoutes.length === 1) {
-      const route = matchedRoutes[0];
+    if (targetRoute) {
+      const route = targetRoute;
       const prevTurnouts = { ...interlocking.turnouts };
       const result = interlocking.setRoute(route.id);
       if (result.ok) {
         SOUND.knobTurn();
-        recordTurnoutTransitions(prevTurnouts, route.id);
-        uiState.selectedSignal = null;
         const aspectLabel = result.aspect === 'G' ? '進行（青）' : result.aspect === 'Y' ? '注意（黄）' : '入換進行（白）';
-        setStatusMessage('ok', '信号反位', `${sigId}てこを反位にし、構成済み進路「${route.name}」が開通しました（${sigId} ${aspectLabel}）。`);
+        const moved = recordTurnoutTransitions(prevTurnouts, route.id, () => {
+          if (interlocking.activeRoutes[route.id] && dom.msgTag.textContent === '転てつ器転換中') {
+            setStatusMessage('ok', '信号反位', `${sigId}てこ反位・進路「${route.name}」が開通しました（${sigId} ${aspectLabel}）。`);
+          }
+        });
+        uiState.selectedSignal = null;
+        if (moved.length > 0) {
+          setStatusMessage('ok', '転てつ器転換中', `${sigId}てこ反位：転てつ器（${moved.map((id) => `${id}号`).join('・')}）転換中… 鎖錠完了後に${aspectLabel}になります。`);
+        } else {
+          setStatusMessage('ok', '信号反位', `${sigId}てこを反位にし、構成済み進路「${route.name}」が開通しました（${sigId} ${aspectLabel}）。`);
+        }
         addLog(TIMETABLE.formatClock(sim.simTime), 'ok', `【てこ反位】${sigId}を反位にし、${route.name}を開通（${sigId} ${aspectLabel}）。`);
       } else {
         SOUND.lockedError();
@@ -858,14 +873,14 @@
     }
 
     if (visibleTrains.length === 0) {
-      dom.timetableBody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--text-muted);padding:8px;">在線中・接近予定の列車はありません（「⤢ 最大化」で進出済み含め全列車を表示）</td></tr>';
+      dom.timetableBody.innerHTML = '<div style="text-align:center;color:var(--text-muted);padding:12px 6px;font-size:11.5px;">在線中・接近予定の列車はありません（「⤢ 最大」で進出済み含め全列車表示）</div>';
       return;
     }
 
-    const rows = visibleTrains.map((tr) => {
+    const cards = visibleTrains.map((tr) => {
       const st = getTrainStatusBadge(tr);
       const leg = sim.getCurrentLeg(tr);
-      const dirText = tr.dir === 'R' ? '下り ▶' : '◀ 上り';
+      const dirText = tr.dir === 'R' ? '下り▶' : '◀上り';
       const dirCls = tr.dir === 'R' ? 'dir-down' : 'dir-up';
       const isUrgent = tr.id === urgentId;
       const rowCls =
@@ -880,18 +895,24 @@
             : `<span class="turnback-tag">↩${leg.turnback.nextId}</span>`)
         : '';
 
-      return `<tr class="${rowCls}">
-        <td><strong>${tr.id}</strong>${tbInfo}${priBadge}</td>
-        <td><span class="train-type-pill type-${tr.typeClass}">${tr.type}</span></td>
-        <td><span class="dir-tag ${dirCls}">${dirText}</span></td>
-        <td>${tr.col4Text}</td>
-        <td>${tr.col5Text}</td>
-        <td>${tr.trackHint}</td>
-        <td><span class="status-pill ${st.cls}">${st.text}</span></td>
-      </tr>`;
+      return `<div class="tt-item ${rowCls}">
+        <div class="tt-row-top">
+          <div class="tt-id-group">
+            <span class="tt-id">${tr.id}</span>
+            <span class="train-type-pill type-${tr.typeClass}">${tr.type}</span>
+            <span class="dir-tag ${dirCls}">${dirText}</span>
+            ${tbInfo}${priBadge}
+          </div>
+          <span class="status-pill ${st.cls}">${st.text}</span>
+        </div>
+        <div class="tt-row-mid">
+          <span class="tt-times">${tr.col4Text} → ${tr.col5Text}</span>
+          <span class="tt-hint">${tr.trackHint}</span>
+        </div>
+      </div>`;
     });
 
-    dom.timetableBody.innerHTML = rows.join('');
+    dom.timetableBody.innerHTML = cards.join('');
   }
 
   function updateHUD() {
@@ -1266,42 +1287,53 @@
 
   function applyDockLayout() {
     if (!dom.bottomDock) return;
-    const tt = uiState.ttDockMode;
-    const lg = uiState.logDockMode;
+    const mode = uiState.ttDockMode;
+    const tab = uiState.activeSideTab;
 
-    dom.bottomDock.classList.toggle('dock-max-tt', tt === 'max');
-    dom.bottomDock.classList.toggle('dock-max-log', lg === 'max');
-    dom.bottomDock.classList.toggle('dock-tt-min', tt === 'min' && lg !== 'max');
-    dom.bottomDock.classList.toggle('dock-both-min', tt === 'min' && lg === 'min');
-    dom.bottomDock.classList.toggle('dock-log-only-min', tt !== 'max' && lg === 'min' && tt !== 'min');
+    dom.bottomDock.classList.toggle('dock-min', mode === 'min');
+    dom.bottomDock.classList.toggle('dock-max', mode === 'max');
 
-    if (dom.timetableCard) dom.timetableCard.classList.toggle('is-min', tt === 'min');
-    if (dom.logCard) dom.logCard.classList.toggle('is-min', lg === 'min');
+    if (dom.tabTimetable) {
+      dom.tabTimetable.classList.toggle('active', tab === 'timetable');
+      dom.tabTimetable.setAttribute('aria-selected', String(tab === 'timetable'));
+    }
+    if (dom.tabLog) {
+      dom.tabLog.classList.toggle('active', tab === 'log');
+      dom.tabLog.setAttribute('aria-selected', String(tab === 'log'));
+    }
+    if (dom.paneTimetable) dom.paneTimetable.hidden = tab !== 'timetable';
+    if (dom.paneLog) dom.paneLog.hidden = tab !== 'log';
+    if (tab === 'log' && dom.logUnreadDot) dom.logUnreadDot.hidden = true;
 
     if (dom.btnTtMin) {
-      dom.btnTtMin.classList.toggle('active', tt === 'min');
-      dom.btnTtMin.textContent = tt === 'min' ? '□ 戻す' : '＿ 最小化';
+      dom.btnTtMin.classList.toggle('active', mode === 'min');
+      dom.btnTtMin.textContent = mode === 'min' ? '□ 戻す' : '＿ 最小';
     }
     if (dom.btnTtMax) {
-      dom.btnTtMax.classList.toggle('active', tt === 'max');
-      dom.btnTtMax.textContent = tt === 'max' ? '⤡ 戻す' : '⤢ 最大化';
-    }
-    if (dom.btnLogMin) {
-      dom.btnLogMin.classList.toggle('active', lg === 'min');
-      dom.btnLogMin.textContent = lg === 'min' ? '□ 戻す' : '＿ 最小化';
-    }
-    if (dom.btnLogMax) {
-      dom.btnLogMax.classList.toggle('active', lg === 'max');
-      dom.btnLogMax.textContent = lg === 'max' ? '⤡ 戻す' : '⤢ 最大化';
+      dom.btnTtMax.classList.toggle('active', mode === 'max');
+      dom.btnTtMax.textContent = mode === 'max' ? '⤡ 戻す' : '⤢ 最大';
     }
     renderTimetable(true);
   }
 
+  if (dom.tabTimetable) {
+    dom.tabTimetable.addEventListener('click', () => {
+      SOUND.click();
+      uiState.activeSideTab = 'timetable';
+      applyDockLayout();
+    });
+  }
+  if (dom.tabLog) {
+    dom.tabLog.addEventListener('click', () => {
+      SOUND.click();
+      uiState.activeSideTab = 'log';
+      applyDockLayout();
+    });
+  }
   if (dom.btnTtMin) {
     dom.btnTtMin.addEventListener('click', () => {
       SOUND.click();
       uiState.ttDockMode = uiState.ttDockMode === 'min' ? 'normal' : 'min';
-      if (uiState.logDockMode === 'max') uiState.logDockMode = 'normal';
       applyDockLayout();
     });
   }
@@ -1309,23 +1341,6 @@
     dom.btnTtMax.addEventListener('click', () => {
       SOUND.click();
       uiState.ttDockMode = uiState.ttDockMode === 'max' ? 'normal' : 'max';
-      if (uiState.ttDockMode === 'max' && uiState.logDockMode === 'max') uiState.logDockMode = 'normal';
-      applyDockLayout();
-    });
-  }
-  if (dom.btnLogMin) {
-    dom.btnLogMin.addEventListener('click', () => {
-      SOUND.click();
-      uiState.logDockMode = uiState.logDockMode === 'min' ? 'normal' : 'min';
-      if (uiState.ttDockMode === 'max') uiState.ttDockMode = 'normal';
-      applyDockLayout();
-    });
-  }
-  if (dom.btnLogMax) {
-    dom.btnLogMax.addEventListener('click', () => {
-      SOUND.click();
-      uiState.logDockMode = uiState.logDockMode === 'max' ? 'normal' : 'max';
-      if (uiState.logDockMode === 'max' && uiState.ttDockMode === 'max') uiState.ttDockMode = 'normal';
       applyDockLayout();
     });
   }

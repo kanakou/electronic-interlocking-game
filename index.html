@@ -147,53 +147,10 @@
       </div>
     </header>
 
-    <!-- Upper Split: Timetable + Interlocking Log (上段：運転ダイヤ・連動ログ) -->
-    <section class="bottom-dock" id="bottom-dock">
-      <div class="dock-card timetable-card" id="timetable-card">
-        <div class="dock-header">
-          <div class="dock-header-left">
-            <h2 id="timetable-title">運転ダイヤ（白樺駅 発着予定）</h2>
-            <span class="dock-meta" id="timetable-meta">下り: 桜町→白樺→楓川 ／ 上り: 楓川→白樺→桜町</span>
-          </div>
-          <div class="dock-header-actions">
-            <button type="button" class="mini-btn" id="btn-tt-min" title="最小化（在線中と次列車のみ表示・連動盤を拡大）">＿ 最小化</button>
-            <button type="button" class="mini-btn" id="btn-tt-max" title="最大化（進出済み含め全列車表示）">⤢ 最大化</button>
-          </div>
-        </div>
-        <div class="transit-strip" id="transit-strip" aria-live="polite"></div>
-        <div class="table-wrap">
-          <table class="timetable-table">
-            <thead>
-              <tr>
-                <th>列番</th>
-                <th>種別</th>
-                <th>方向</th>
-                <th id="th-col4">到着</th>
-                <th id="th-col5">発車</th>
-                <th>指定線</th>
-                <th>状態</th>
-              </tr>
-            </thead>
-            <tbody id="timetable-body"></tbody>
-          </table>
-        </div>
-      </div>
-
-      <div class="dock-card log-card" id="log-card">
-        <div class="dock-header">
-          <h2>連動記録・警報ログ</h2>
-          <div class="dock-header-actions">
-            <button type="button" class="mini-btn" id="btn-clear-log">クリア</button>
-            <button type="button" class="mini-btn" id="btn-log-min" title="運転ログを最小化（折りたたむ）">＿ 最小化</button>
-            <button type="button" class="mini-btn" id="btn-log-max" title="運転ログを最大化">⤢ 最大化</button>
-          </div>
-        </div>
-        <div class="log-list" id="log-list"></div>
-      </div>
-    </section>
-
-    <!-- Main Electronic Interlocking Panel (下段：電子連動表示盤) -->
-    <main class="panel-section">
+    <!-- Main 2-Column CTC Workspace: Left = Full-Height Interlocking Panel, Right = Full-Height Tabbed Timetable / Log -->
+    <div class="workspace-grid" id="workspace-grid">
+      <!-- Main Electronic Interlocking Panel (電子連動表示盤) -->
+      <main class="panel-section">
       <!-- Interlocking Status & Alarm Banner -->
       <div class="panel-header-strip">
         <div class="approach-indicators">
@@ -295,6 +252,46 @@
         <div class="legend-hint">Esc: 選択/取消解除 ／ Space: 一時停止 ／ 1〜5・[ ]: 速度変更</div>
       </div>
     </main>
+
+      <!-- Right Side Dock: Full-Height Tabbed Timetable + Operation Log -->
+      <aside class="side-dock" id="bottom-dock">
+        <div class="dock-card side-dock-card">
+          <div class="dock-header side-dock-header">
+            <div class="dock-tabs" role="tablist">
+              <button type="button" class="dock-tab active" id="tab-timetable" role="tab" aria-selected="true">📋 ダイヤ</button>
+              <button type="button" class="dock-tab" id="tab-log" role="tab" aria-selected="false">
+                📜 ログ<span class="tab-unread-dot" id="log-unread-dot" hidden></span>
+              </button>
+            </div>
+            <div class="dock-header-actions">
+              <button type="button" class="mini-btn" id="btn-tt-min" title="最小化（幅縮小＋在線中と次列車のみ表示）">＿ 最小</button>
+              <button type="button" class="mini-btn" id="btn-tt-max" title="最大化（幅拡大＋進出済み含め全列車表示）">⤢ 最大</button>
+            </div>
+          </div>
+
+          <!-- Timetable Pane -->
+          <div class="side-pane" id="pane-timetable">
+            <div class="side-subhead">
+              <span id="timetable-title">運転ダイヤ</span>
+              <span id="timetable-meta" hidden></span>
+              <span id="th-col4" hidden>到着</span>
+              <span id="th-col5" hidden>発車</span>
+            </div>
+            <div class="transit-strip" id="transit-strip" aria-live="polite"></div>
+            <div class="tt-card-list" id="timetable-body"></div>
+          </div>
+
+          <!-- Log Pane -->
+          <div class="side-pane" id="pane-log" hidden>
+            <div class="side-subhead">
+              <span>連動記録・警報ログ</span>
+              <button type="button" class="mini-btn" id="btn-clear-log">クリア</button>
+            </div>
+            <div class="log-list" id="log-list"></div>
+          </div>
+        </div>
+      </aside>
+    </div>
   </div>
 
   <!-- Stage & Shift Selection Modal -->

@@ -74,10 +74,15 @@ html, body {
   height: var(--board-locked-h, clamp(340px, 56dvh, 620px));
 }
 
-.app-shell.lever-desk-open .bottom-dock {
+.app-shell.lever-desk-open .workspace-grid {
   flex: 0 0 auto;
-  height: 230px;
-  max-height: none;
+  overflow: visible;
+}
+
+.app-shell.lever-desk-open .side-dock {
+  max-height: calc(100dvh - 54px);
+  position: sticky;
+  top: 6px;
 }
 
 /* ===== Top Console Header Bar (制御卓上部計器帯 — スリム化) ===== */
@@ -1003,53 +1008,228 @@ html, body {
   color: #82969f;
 }
 
-/* ===== Upper Info Dock (運転ダイヤ＋連動ログ — コンパクト＆最小化で連動盤最大化) ===== */
-.bottom-dock {
-  display: grid;
-  grid-template-columns: 1.75fr 1fr;
+/* ===== 2-Column Widescreen CTC Workspace (左：フル高さ連動盤 ／ 右：フル高さタブ切替ダイヤ＆ログ) ===== */
+.workspace-grid {
+  display: flex;
+  flex-direction: row;
   gap: 6px;
-  flex: 0 0 auto;
-  height: 150px;
+  flex: 1 1 0;
   min-height: 0;
   overflow: hidden;
-  transition: height 0.16s ease, max-height 0.16s ease;
 }
 
-.bottom-dock.dock-max-tt {
-  grid-template-columns: 1fr;
-  height: 48dvh;
+.workspace-grid > .panel-section {
+  flex: 1 1 0;
+  min-width: 0;
 }
 
-.bottom-dock.dock-max-tt .log-card {
+.side-dock {
+  flex: 0 0 320px;
+  width: 320px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  transition: width 0.16s ease, flex-basis 0.16s ease;
+}
+
+.side-dock.dock-min {
+  flex-basis: 230px;
+  width: 230px;
+}
+
+.side-dock.dock-max {
+  flex-basis: 500px;
+  width: 500px;
+}
+
+.side-dock-card {
+  height: 100%;
+}
+
+.side-dock-header {
+  padding: 5px 8px;
+}
+
+.dock-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.dock-tab {
+  position: relative;
+  background: #1a2328;
+  border: 1px solid #3c4f58;
+  color: #a9bec7;
+  border-radius: 4px;
+  padding: 3px 9px;
+  font-size: 11.5px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.dock-tab:hover {
+  color: #fff;
+  background: #25333a;
+}
+
+.dock-tab.active {
+  background: #1e4b48;
+  border-color: #5eead4;
+  color: #ecfffe;
+}
+
+.tab-unread-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #f59e0b;
+  box-shadow: 0 0 6px #f59e0b;
+  margin-left: 4px;
+  vertical-align: middle;
+}
+
+.tab-unread-dot[hidden] {
   display: none;
 }
 
-.bottom-dock.dock-max-log {
-  grid-template-columns: 1fr;
-  height: 48dvh;
+.side-pane {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
 }
 
-.bottom-dock.dock-max-log .timetable-card {
+.side-pane[hidden] {
   display: none;
 }
 
-/* Minimizing timetable immediately shrinks the upper dock so the wiring board grows much larger! */
-.bottom-dock.dock-tt-min {
-  height: 92px;
+.side-subhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px 8px;
+  background: #161f24;
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: 11px;
+  font-weight: 700;
+  color: #9ec0c9;
+  flex-shrink: 0;
 }
 
-.bottom-dock.dock-both-min {
-  height: 86px;
-  align-items: start;
+/* Readable Vertical Timetable Cards */
+.tt-card-list {
+  flex: 1 1 0;
+  overflow-y: auto;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
 }
 
-.bottom-dock.dock-log-only-min {
-  grid-template-columns: 1fr 220px;
-  align-items: start;
+.tt-item {
+  background: #141c20;
+  border: 1px solid #2e3e46;
+  border-left: 3px solid #4d6470;
+  border-radius: 5px;
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
-.dock-meta {
+.tt-item.row-active {
+  background: #18272e;
+  border-left-color: #38bdf8;
+}
+
+.tt-item.row-priority {
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(251, 191, 36, 0.45);
+  border-left-color: #fbbf24;
+}
+
+.tt-item.row-alert {
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(248, 113, 113, 0.45);
+  border-left-color: #ef4444;
+}
+
+.tt-item.row-done {
+  opacity: 0.5;
+  border-left-color: #22c55e;
+}
+
+.tt-row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.tt-id-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.tt-id {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 800;
+  color: #f4f8fa;
+}
+
+.tt-row-mid {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11.5px;
+  color: #c9dbe2;
+}
+
+.tt-times {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  color: #e6f2f6;
+}
+
+.tt-hint {
+  color: #93c5be;
+  font-size: 11px;
+  font-weight: 700;
+  text-align: right;
+}
+
+.side-dock.dock-min .transit-strip,
+.side-dock.dock-min .side-subhead {
   display: none;
+}
+
+.side-dock.dock-min .tt-item {
+  padding: 5px 6px;
+  gap: 3px;
+}
+
+@media (max-width: 960px) {
+  .workspace-grid {
+    flex-direction: column;
+  }
+  .side-dock,
+  .side-dock.dock-min,
+  .side-dock.dock-max {
+    width: 100%;
+    flex: 0 0 210px;
+  }
 }
 
 .dock-card {
@@ -1068,42 +1248,18 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 5px 10px;
+  gap: 6px;
+  padding: 5px 8px;
   background: linear-gradient(180deg, #283339 0%, #1e272c 100%);
   border-bottom: 1.5px solid var(--border-subtle);
   flex-shrink: 0;
 }
 
-.dock-header-left {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  min-width: 0;
-  overflow: hidden;
-}
-
 .dock-header-actions {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   flex-shrink: 0;
-}
-
-.dock-header h2 {
-  font-size: 13px;
-  font-weight: 800;
-  color: #eef4f7;
-  letter-spacing: 0.05em;
-  white-space: nowrap;
-}
-
-.dock-meta {
-  font-size: 11px;
-  color: var(--text-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .mini-btn {
@@ -1128,25 +1284,6 @@ html, body {
   border-color: #5eead4;
   color: #e6fffb;
   font-weight: 700;
-}
-
-.timetable-card.is-min .dock-meta,
-.timetable-card.is-min .transit-strip {
-  display: none;
-}
-
-.timetable-card.is-min .timetable-table td,
-.timetable-card.is-min .timetable-table th {
-  padding: 2px 6px;
-  font-size: 11.5px;
-}
-
-.log-card.is-min {
-  height: auto;
-}
-
-.log-card.is-min .log-list {
-  display: none;
 }
 
 /* Timetable */
