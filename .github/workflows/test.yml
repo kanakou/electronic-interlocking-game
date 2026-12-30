@@ -1,0 +1,78 @@
+name: Interlocking & Signal Inspection Tests
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: 連動・信号試験 (Node.js)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: 1. JS構文チェック (node --check)
+        id: syntax
+        continue-on-error: true
+        run: |
+          for f in js/*.js test/*.js; do
+            node --check "$f"
+          done
+
+      - name: 2. 連動論理回帰＆全勤務スモークテスト (interlocking-test.js)
+        id: interlocking
+        continue-on-error: true
+        run: node test/interlocking-test.js
+
+      - name: 3. JIS E 3004 信号試験 (signal-inspection-test.js)
+        id: signal
+        continue-on-error: true
+        run: node test/signal-inspection-test.js
+
+      - name: テスト結果サマリー出力＆失敗判定
+        run: |
+          SYNTAX_OUTCOME="${{ steps.syntax.outcome }}"
+          IL_OUTCOME="${{ steps.interlocking.outcome }}"
+          SIG_OUTCOME="${{ steps.signal.outcome }}"
+
+          badge() {
+            if [ "$1" = "success" ]; then echo "✅ PASS"; else echo "❌ FAIL"; fi
+          }
+
+          {
+            echo "## 🚦 連動・信号試験 結果サマリー"
+            echo ""
+            echo "| テスト項目 | 結果 |"
+            echo "|---|---|"
+            echo "| JS構文チェック (\`node --check\`) | $(badge "$SYNTAX_OUTCOME") |"
+            echo "| 連動論理回帰＆全35勤務テスト (\`test/interlocking-test.js\`) | $(badge "$IL_OUTCOME") |"
+            echo "| JIS E 3004 信号試験 (\`test/signal-inspection-test.js\`) | $(badge "$SIG_OUTCOME") |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          FAILED=0
+          if [ "$SYNTAX_OUTCOME" != "success" ]; then
+            echo "::error title=JS構文チェック失敗::js/*.js または test/*.js に構文エラーがあります。"
+            FAILED=1
+          fi
+          if [ "$IL_OUTCOME" != "success" ]; then
+            echo "::error title=連動回帰テスト失敗::node test/interlocking-test.js が失敗しました。ログを確認してください。"
+            FAILED=1
+          fi
+          if [ "$SIG_OUTCOME" != "success" ]; then
+            echo "::error title=信号試験失敗::node test/signal-inspection-test.js が失敗しました。ログを確認してください。"
+            FAILED=1
+          fi
+
+          if [ "$FAILED" -ne 0 ]; then
+            exit 1
+          fi
