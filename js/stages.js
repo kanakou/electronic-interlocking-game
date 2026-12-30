@@ -988,7 +988,7 @@ window.STAGES = (function () {
       // 西下り場内 (1R)
       '1R-1T': { id: '1R-1T', name: '1R → 1番線（下り本線）', signal: '1R', exitBtn: 'EXIT-1T', kind: 'home', dir: 'R', fromTrack: 'AT1D', throatTrack: '11T', destTrack: '1T', lockedTracks: ['11T', '1T'], turnouts: { '11': 'N' }, polyline: [[230, 94], [420, 94], [980, 94]] },
       '1R-2T': { id: '1R-2T', name: '1R → 2番線（折返/待避）', signal: '1R', exitBtn: 'EXIT-2T', kind: 'home', dir: 'R', fromTrack: 'AT1D', throatTrack: '11T', destTrack: '2T', lockedTracks: ['11T', '2T'], turnouts: { '11': 'R', '13': 'N' }, polyline: [[230, 94], [274, 94], [336, 176], [420, 176], [980, 176]] },
-      '1R-3T': { id: '1R-3T', name: '1R → 3番線（中線/入換）', signal: '1R', exitBtn: 'EXIT-3T', kind: 'home', dir: 'R', fromTrack: 'AT1D', throatTrack: '11T', destTrack: '3T', lockedTracks: ['11T', '13T', '3T'], turnouts: { '11': 'R', '13': 'R' }, polyline: [[230, 94], [274, 94], [336, 176], [386, 244], [420, 244], [980, 244]] },
+      '1R-3T': { id: '1R-3T', name: '1R → 3番線（中線/入換）', signal: '1R', exitBtn: 'EXIT-3T', kind: 'home', dir: 'R', fromTrack: 'AT1D', throatTrack: '11T', destTrack: '3T', lockedTracks: ['11T', '3T'], conflictRoutes: ['4L-UP'], turnouts: { '11': 'R', '13': 'R' }, polyline: [[230, 94], [274, 94], [336, 176], [386, 244], [420, 244], [980, 244]] },
 
       // 東下り本線出発
       '3R-DOWN': { id: '3R-DOWN', name: '3R → 東本線（下り）', signal: '3R', exitBtn: 'EXIT-DOWN', kind: 'departure', dir: 'R', fromTrack: '1T', throatTrack: '12T', destTrack: 'AT2D', lockedTracks: ['12T', 'AT2D'], turnouts: { '12': 'N' }, polyline: [[980, 94], [1180, 94], [1432, 94]] },
@@ -1011,7 +1011,7 @@ window.STAGES = (function () {
       '2L-3T': { id: '2L-3T', name: '2L → 3番線（中線/入換）', signal: '2L', exitBtn: 'EXIT-3T', kind: 'home', dir: 'L', fromTrack: 'AT2U', throatTrack: '14T', destTrack: '3T', lockedTracks: ['14T', '3T'], turnouts: { '14': 'R' }, polyline: [[1180, 326], [1118, 326], [1044, 244], [980, 244], [420, 244]] },
 
       // 西上り出発 (4L / 6L / 8L -> AT1U)
-      '4L-UP': { id: '4L-UP', name: '4L → 西本線（上り）', signal: '4L', exitBtn: 'EXIT-UP', kind: 'departure', dir: 'L', fromTrack: '2T', throatTrack: '13T', destTrack: 'AT1U', lockedTracks: ['13T', 'AT1U'], turnouts: { '15': 'R', '17': 'R' }, polyline: [[420, 176], [382, 176], [336, 244], [280, 326], [230, 326], [28, 326]] },
+      '4L-UP': { id: '4L-UP', name: '4L → 西本線（上り）', signal: '4L', exitBtn: 'EXIT-UP', kind: 'departure', dir: 'L', fromTrack: '2T', throatTrack: '13T', destTrack: 'AT1U', lockedTracks: ['13T', 'AT1U'], conflictRoutes: ['1R-3T'], turnouts: { '15': 'R', '17': 'R' }, polyline: [[420, 176], [382, 176], [336, 244], [280, 326], [230, 326], [28, 326]] },
       '6L-UP': { id: '6L-UP', name: '6L → 西本線（上り）', signal: '6L', exitBtn: 'EXIT-UP', kind: 'departure', dir: 'L', fromTrack: '3T', throatTrack: '13T', destTrack: 'AT1U', lockedTracks: ['13T', 'AT1U'], turnouts: { '15': 'R', '17': 'N' }, polyline: [[420, 244], [336, 244], [280, 326], [230, 326], [28, 326]] },
       '8L-UP': { id: '8L-UP', name: '8L → 西本線（上り）', signal: '8L', exitBtn: 'EXIT-UP', kind: 'departure', dir: 'L', fromTrack: '4T', throatTrack: '13T', destTrack: 'AT1U', lockedTracks: ['13T', 'AT1U'], turnouts: { '15': 'N' }, polyline: [[420, 326], [230, 326], [28, 326]] }
     },

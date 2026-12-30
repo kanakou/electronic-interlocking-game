@@ -104,6 +104,17 @@ window.Interlocking = (function () {
           };
         }
 
+        // Explicit flat-crossing (平面交差・シーサース) route conflict check (symmetric)
+        if ((route.conflictRoutes && route.conflictRoutes.includes(other.id)) ||
+            (other.conflictRoutes && other.conflictRoutes.includes(route.id))) {
+          return {
+            ok: false,
+            reason: `【平面交差鎖錠】開通中の進路（${other.name}）と平面交差で支障するため、${route.name}は構成できません。`,
+            conflictTrack: other.throatTrack,
+            conflictRoute: other.id
+          };
+        }
+
         // Opposing home vs departure on the same station track (e.g. 1R->2T vs 7L/4L out of 2T)
         // Note: Same-direction home into 1T + departure out of 1T IS allowed for smooth through-routing!
         if (route.kind === 'departure' && other.kind === 'home' && route.fromTrack === other.destTrack && route.dir !== other.dir) {
