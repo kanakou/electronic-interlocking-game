@@ -41,6 +41,7 @@ function loadAppContext() {
     'js/stages.js',
     'js/station.js',
     'js/interlocking.js',
+    'js/timetable-data.js',
     'js/timetable.js',
     'js/simulation.js'
   ];
